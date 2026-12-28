@@ -1,7 +1,8 @@
-# 默认实验配置（占位：阶段二/三按实现与论文参数确定后填写）
+# 阶段二仿真参数。mppi 和 risk 暂为后续基线的占位配置。
 simulation:
   dt: 0.05
   max_steps: 600
+  goal_tolerance: 0.25  # m，机器人中心到目标点的最大到达距离
 
 robot:
   max_v: 1.0

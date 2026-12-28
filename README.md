@@ -2,11 +2,20 @@
 
 面向动态不确定环境的**预算感知风险自适应 MPPI**（Budget-Aware Risk-Adaptive MPPI）—— 纯 Python 的二维移动机器人动态避障仿真与基准平台。
 
-> **阶段一已完成**。查看[研究报告](docs/PHASE1_RESEARCH.md)、[对比图](results/phase1_mc_study.png)与[任务书](docs/TASK_BRIEF.md)。本轮只验证单次控制更新的风险采样，闭环仿真和导航基线尚待实现。
+> **阶段二已完成**。查看[仿真接口与测试记录](docs/PHASE2_SIM.md)、[机器人运动图](results/phase2_robot_motion.png)和[六类场景图](results/phase2_scenarios.png)。下一阶段将接入导航基线。
+
+## 复核阶段二
+
+安装下方依赖后，在仓库根目录运行全量测试并重新生成两张仿真图。
+
+```powershell
+python -m pytest -q
+python -m scripts.plot_phase2
+```
 
 ## 复核阶段一
 
-在安装下方依赖后执行以下命令。汇总命令读取已提交的 CSV，复跑命令另存一份，避免覆盖原始计时。
+查看[研究报告](docs/PHASE1_RESEARCH.md)、[对比图](results/phase1_mc_study.png)与[任务书](docs/TASK_BRIEF.md)。汇总命令读取已提交的 CSV，复跑命令另存一份，避免覆盖原始计时。
 
 ```powershell
 python scripts/check_env.py
@@ -31,10 +40,10 @@ robot_mppi_project/
 ├── risk/                   # prediction.py / collision_probability.py / adaptive_mc.py / confidence.py
 ├── experiments/            # benchmark.py / ablation.py / scenarios.py
 ├── evaluation/             # metrics.py / statistics.py / visualization.py
-├── scripts/                # 环境检查与阶段一离线实验
+├── scripts/                # 环境检查、阶段一离线实验与阶段二出图
 ├── tests/                  # 单元测试
 ├── results/                # 原始实验数据与图表
-├── docs/                   # 任务书、调研报告
+├── docs/                   # 任务书、调研报告与仿真接口
 ├── main.py                 # 单次实验入口
 └── run_benchmark.py        # 批量基准入口
 ```
@@ -56,7 +65,7 @@ pip install -r requirements.txt
 | 阶段 | 内容 | 状态 |
 |---|---|---|
 | 阶段一 | 文献调研、环境检查与离线风险预算验证 | 已完成 |
-| 阶段二 | 仿真平台：机器人、障碍物、地图、运动模型 | 待开始 |
+| 阶段二 | 仿真平台：机器人、障碍物、地图、运动模型 | 已完成 |
 | 阶段三 | 基线：DWA、标准 MPPI、风险感知 MPPI 等 | 待开始 |
 | 阶段四 | BARA-MPPI：自适应风险计算预算等模块 | 待开始 |
 | 阶段五 | 批量实验：多场景 × 30 seeds，CSV / 图表 / 统计 | 待开始 |
