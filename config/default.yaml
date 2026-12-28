@@ -1,4 +1,4 @@
-# 阶段二仿真参数。mppi 和 risk 暂为后续基线的占位配置。
+# 阶段二仿真参数。所有控制器与仿真器共享步长和约束。
 simulation:
   dt: 0.05
   max_steps: 600
@@ -11,12 +11,21 @@ robot:
   max_acc_w: 2.0
   radius: 0.25
 
+# 阶段三自选参数。DWA 与两个 MPPI 共用 40 步时域和 153 个候选。
+dwa:
+  v_samples: 9
+  w_samples: 17
+
 mppi:
-  horizon: 30
-  num_samples: 800
-  temperature: 1.0
-  noise_sigma: [0.3, 0.3]
+  horizon: 40
+  num_samples: 153
+  temperature: 0.5
+  noise_sigma: [0.45, 0.85]
+  noise_block: 8
 
 risk:
   collision_threshold: 0.05
-  mc_samples: 200
+  mc_samples: 64
+  velocity_sigma: 0.12
+  soft_weight: 12.0
+  hard_weight: 18.0
