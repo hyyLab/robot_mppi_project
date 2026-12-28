@@ -50,12 +50,16 @@ class MPPI(Planner):
         self.noise_block = noise_block
         self.mean = np.tile([0.8 * robot_params.max_v, 0.0], (horizon, 1))
 
+    @property
+    def sampling_sigma(self) -> np.ndarray:
+        return self.noise_sigma
+
     def _sample(self) -> np.ndarray:
         # A fixed correlation length avoids cancelling most of the perturbation
         # at the acceleration limits. A block of one gives independent steps.
         block = min(self.noise_block, self.horizon)
         count = (self.horizon + block - 1) // block
-        noise = self.rng.normal(scale=self.noise_sigma, size=(self.num_samples, count, 2))
+        noise = self.rng.normal(scale=self.sampling_sigma, size=(self.num_samples, count, 2))
         return self.mean + np.repeat(noise, block, axis=1)[:, :self.horizon]
 
     def _costs(self, obs: Observation, paths: Rollout, gaps: np.ndarray) -> np.ndarray:

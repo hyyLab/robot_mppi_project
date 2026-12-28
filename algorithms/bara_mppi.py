@@ -1,8 +1,7 @@
 """Budget-aware risk-adaptive MPPI (BARA-MPPI).
 
-This module changes the inner collision-probability budget only.  Control
-noise, robot rollout, and the MPPI update remain the phase-three implementation
-so that all four budget strategies use identical candidate trajectories.
+The default is phase-four threshold budgeting. Adaptive exploration and
+temporary escape guidance are independent opt-ins on the same MPPI rollout.
 """
 
 from __future__ import annotations
@@ -13,8 +12,8 @@ from environment.robot import RobotParams
 from environment.simulator import Observation
 from risk.adaptive_mc import AdaptiveMCEvaluator, AdaptiveMCResult
 
-from .base import PlanDebug, Rollout, check_count, clearance, rollout
-from .mppi import MPPI, softmax_weights, trajectory_cost
+from .base import PlanDebug, Rollout, clearance
+from .drpa_mppi import DRPAMPPI
 from .risk_mppi import risk_penalty
 
 
@@ -33,7 +32,7 @@ def _validate_strategy(strategy: str) -> str:
     return strategy
 
 
-class BARAMPPI(MPPI):
+class BARAMPPI(DRPAMPPI):
     """MPPI with conservative adaptive Monte Carlo risk budgeting."""
 
     def __init__(
@@ -43,6 +42,9 @@ class BARAMPPI(MPPI):
         rng: np.random.Generator,
         *,
         risk_rng: np.random.Generator | None = None,
+        risk_budget_enabled: bool = True,
+        adaptive_exploration: bool = False,
+        escape_enabled: bool = False,
         budget_strategy: str = "threshold",
         confidence: float = 0.95,
         mc_checkpoints: tuple[int, ...] = (128, 384, 1024),
@@ -53,7 +55,11 @@ class BARAMPPI(MPPI):
         geometry_screen: bool = True,
         **kwargs,
     ):
-        super().__init__(robot_params, dt, rng, **kwargs)
+        super().__init__(robot_params, dt, rng, adaptive_exploration=adaptive_exploration,
+                         escape_enabled=escape_enabled, **kwargs)
+        if not isinstance(risk_budget_enabled, bool):
+            raise ValueError("risk_budget_enabled must be boolean")
+        self.risk_budget_enabled = risk_budget_enabled
         self.budget_strategy = _validate_strategy(budget_strategy)
         self.collision_threshold = float(collision_threshold)
         if not 0 <= self.collision_threshold <= 1 or not np.isfinite(self.collision_threshold):
@@ -66,7 +72,8 @@ class BARAMPPI(MPPI):
         self.hard_weight = float(hard_weight)
         self.geometry_screen = bool(geometry_screen)
         if risk_rng is None:
-            risk_rng = np.random.default_rng(rng.integers(2**63))
+            # Derive a separate stream without shifting the proposal draws.
+            risk_rng = rng.spawn(1)[0]
         if not isinstance(risk_rng, np.random.Generator):
             raise TypeError("risk_rng must be a numpy.random.Generator")
         self.risk_rng = risk_rng
@@ -132,9 +139,12 @@ class BARAMPPI(MPPI):
         return result
 
     def _costs(self, obs: Observation, paths: Rollout, gaps: np.ndarray) -> np.ndarray:
-        base_cost = trajectory_cost(obs, paths, gaps)
-        result = self._evaluate_risk(obs, paths, gaps, base_cost)
+        base_cost = super()._costs(obs, paths, gaps)
         self.last_candidate_costs = base_cost
+        if not self.risk_budget_enabled:
+            self.last_risk_result = None
+            return base_cost
+        result = self._evaluate_risk(obs, paths, gaps, base_cost)
         # A trajectory is charged using its confidence upper bound.  This is
         # the conservative direction when a confidence interval is unresolved.
         return base_cost + risk_penalty(
@@ -142,8 +152,11 @@ class BARAMPPI(MPPI):
         )
 
     def _debug(self, obs: Observation, plan: Rollout) -> PlanDebug:
-        gap = clearance(plan.xy, obs.obstacles, self.dt, self.params.radius).min()
         self.last_plan_xy = plan.xy.copy()
+        if not self.risk_budget_enabled:
+            self.last_output_risk_result = None
+            return super()._debug(obs, plan)
+        gap = clearance(plan.xy, obs.obstacles, self.dt, self.params.radius).min()
         output = self.risk_evaluator.evaluate(
             plan.xy, obs.obstacles, dt=self.dt, radius=self.params.radius,
             strategy="threshold", geometry=self.geometry_screen,

@@ -13,7 +13,9 @@ ROOT = Path(__file__).resolve().parents[1]
 if __package__ in (None, ""):
     sys.path.insert(0, str(ROOT))
 
+from algorithms.adaptive_mppi import AdaptiveMPPI
 from algorithms.base import Planner
+from algorithms.drpa_mppi import DRPAMPPI
 from algorithms.bara_mppi import BARAMPPI
 from algorithms.dwa import DWA
 from algorithms.mppi import MPPI
@@ -42,6 +44,10 @@ def build_planner(algorithm: str, seed: int, cfg: dict) -> Planner:
         return DWA(params, dt, rng, horizon=cfg["mppi"]["horizon"], **cfg["dwa"])
     if algorithm == "MPPI":
         return MPPI(params, dt, rng, **cfg["mppi"])
+    if algorithm == "AdaptiveMPPI":
+        return AdaptiveMPPI(params, dt, rng, **cfg["mppi"])
+    if algorithm == "DRPAMPPI":
+        return DRPAMPPI(params, dt, rng, **cfg["mppi"])
     if algorithm == "RiskMPPI":
         return RiskMPPI(params, dt, rng, risk_rng=np.random.default_rng([seed, 32]),
                         **cfg["mppi"], **cfg["risk"])

@@ -161,7 +161,21 @@ def run_episode(
 def write_plot(rows: list[dict], output: Path) -> None:
     import matplotlib.pyplot as plt
 
-    labels = [f"{r['scenario']}\n{r['strategy']}\n{r['mode']}" for r in rows]
+    fonts = ["Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans CJK", "Noto Sans SC",
+             "SimHei", "DejaVu Sans"]
+    with plt.rc_context({"font.sans-serif": fonts, "axes.unicode_minus": False}):
+        _draw_budget(rows, output, plt)
+
+
+def _draw_budget(rows, output, plt):
+    from matplotlib.patches import Patch
+
+    # Keep individual bars, but label adjacent native/wall-clock pairs once.
+    groups = {}
+    for i, r in enumerate(rows):
+        groups.setdefault((r["scenario"], r["seed"], r["strategy"]), []).append(i)
+    ticks = [np.mean(indices) for indices in groups.values()]
+    labels = [f"{scene} · {seed}  {strategy}" for scene, seed, strategy in groups]
     x = np.arange(len(rows))
     fig, axes = plt.subplots(2, 2, figsize=(16, 9), constrained_layout=True)
     fig.suptitle("阶段四 BARA-MPPI 风险预算消融", fontsize=16, weight="bold")
@@ -176,7 +190,11 @@ def write_plot(rows: list[dict], output: Path) -> None:
         colors = ["#2d7f8e" if r["mode"] == "native" else "#d9822b" for r in rows]
         ax.bar(x, values, color=colors)
         ax.set_title(title)
-        ax.set_xticks(x, labels, rotation=70, ha="right", fontsize=7)
+        ax.set_xticks(ticks, labels, rotation=60, ha="right", fontsize=8)
+        ax.margins(x=0.015)
+        ax.legend(handles=[Patch(color="#2d7f8e", label="原生预算"),
+                           Patch(color="#d9822b", label="墙钟截止")],
+                  loc="upper left", frameon=False)
         ax.grid(axis="y", alpha=0.25)
     fig.savefig(output, dpi=150)
     plt.close(fig)

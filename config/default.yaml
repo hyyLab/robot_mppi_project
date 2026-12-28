@@ -32,7 +32,11 @@ risk:
 
 # 阶段四 BARA-MPPI。默认采用离线实验中判断质量最稳的阈值早停。
 bara:
+  risk_budget_enabled: true
   budget_strategy: threshold
+  # 阶段五可选扩展，仅在显式启用时参与规划。
+  adaptive_exploration: false
+  escape_enabled: false
   confidence: 0.95
   mc_checkpoints: [128, 384, 1024]
   geometry_screen: true
