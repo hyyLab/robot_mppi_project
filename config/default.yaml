@@ -29,3 +29,10 @@ risk:
   velocity_sigma: 0.12
   soft_weight: 12.0
   hard_weight: 18.0
+
+# 阶段四 BARA-MPPI。默认采用离线实验中判断质量最稳的阈值早停。
+bara:
+  budget_strategy: threshold
+  confidence: 0.95
+  mc_checkpoints: [128, 384, 1024]
+  geometry_screen: true

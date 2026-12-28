@@ -14,6 +14,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(ROOT))
 
 from algorithms.base import Planner
+from algorithms.bara_mppi import BARAMPPI
 from algorithms.dwa import DWA
 from algorithms.mppi import MPPI
 from algorithms.risk_mppi import RiskMPPI
@@ -44,6 +45,12 @@ def build_planner(algorithm: str, seed: int, cfg: dict) -> Planner:
     if algorithm == "RiskMPPI":
         return RiskMPPI(params, dt, rng, risk_rng=np.random.default_rng([seed, 32]),
                         **cfg["mppi"], **cfg["risk"])
+    if algorithm in {"BARA", "BARAMPPI", "BARA-MPPI"}:
+        risk = dict(cfg["risk"])
+        risk.pop("mc_samples", None)
+        bara = dict(cfg.get("bara", {}))
+        return BARAMPPI(params, dt, rng, risk_rng=np.random.default_rng([seed, 32]),
+                        **cfg["mppi"], **risk, **bara)
     raise ValueError(f"unknown algorithm: {algorithm}")
 
 
