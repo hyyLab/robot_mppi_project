@@ -1,0 +1,4 @@
+# 批量实验配置（占位）
+seeds: 30
+scenarios: [open, dense, dynamic, uncertain, local_minima, mixed]
+algorithms: [dwa, mppi, risk_mppi, adaptive_mppi, drpa_mppi, bara_mppi]

@@ -1,0 +1,9 @@
+numpy
+scipy
+matplotlib
+pandas
+pyyaml
+pytest
+
+# 可选加速（后续按需启用，不作为初始必需依赖）
+# numba
