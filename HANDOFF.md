@@ -1,41 +1,43 @@
-# robot_mppi_project · 9.5 完成后交接
+# robot_mppi_project · 9.6 完成后交接
 
 ## 1. 当前总目标与验收标准
 
-9.5 已冻结 Lite-Guide，完成原生和 8 ms 两批历史种子的正式验证，所有历史验收项达标。下一轮 9.6 在不改方案的前提下预注册 2000–2029 独立盲测，完成全批及最终报告。9.5 未使用这批种子。新的独立盲测尚未验证。
+9.6 已按预注册完成 2000–2029 独立盲测，在同一批次全量复核原生与 8 ms 结果。Lite-Guide 通过 17 项硬性检查与 2 项另列目标。下一步把第 7、8、9 轮的结论并入 `docs/FINAL_REPORT.md`，逐项核对原始表、批次身份、统计口径和限制，不重测或合并独立样本。
 
-- 历史目标保持原文口径。0–29、1000–1029 各 180 回合，原生到达分别至少 157、154，首批争取 165。离散碰撞 0、帧间核验不新增。B 各 ≥15/30、E 各 30/30、C/D/F 各批合计 ≥89/90。
-- 原生回合等权规划均值 ≤3 ms，F 回合 P95 均值 ≤8 ms。8 ms 超期率全局 ≤1%、各场景 ≤3%，相对自身原生净损失 ≤3 次到达，碰撞目标 0，超过 1 次不通过。9.6 的总体到达门槛在看预留结果前明确，不能从两批历史分数事后择优认定。
+- 本次原生硬门槛 ≥165/180，B ≥15/30、E 30/30、C/D/F 合计 ≥89/90，离散碰撞和仅连续新增均为 0。回合等权规划均值 ≤3 ms，F 回合内 P95 再平均 ≤8 ms。
+- 截止全局超期率 ≤1%，A–F 各 ≤3%，自身原生到达减截止到达 ≤3，离散碰撞 ≤1 次。另列离散碰撞目标 0 和仅连续新增核验 0。历史首批 required 线 157/180、争取 165，第二批 154/180，仅作历史参照。
 
 ## 2. 已完成改动清单
 
-9.5 从干净的 05d4d3f 开始。计时前提交 05f1f30，正式实验、报告和本文件在随后同一提交。未改控制器、通用默认值、旧七算法顺序或阶段八制动。
+从干净的 `a6bc641` 出发。用户确认后在首次盲测前提交 `8378807`，冻结预注册和实现。结果、报告及交接在后续本地提交。未 push。9.5 的 BATCHES、参数、快照、统计和原始结果均未改。
 
-- `config/phase9_formal.yaml`、`docs/PHASE9_FORMAL_PLAN.md` 冻结参数、种子、七组两模式、执行顺序、主终点和检验族。`evaluation/phase9_formal.py` 的 BATCHES、ALGORITHMS、PAIRS、comparisons 检查完整设计并独立处理每批。复用 `evaluation/phase9_ablation.py` 的 summarize、comparisons 和 `evaluation/validation.py` 的 holm、_seed_swap_p。
-- `scripts/phase9_ablation.py` 提取 run_scene、save_tables，让 check_prefix 和 audit_scene 接收预定顺序，兼容恢复时单档检查点的 CSV 类型。`scripts/phase9_formal.py` 的 design、schedule、run、merge_blocks、analyze 核对实际构造、批次顺序、分块断点、执行重放、汇总和配对。9.4 旧分块与预注册未改。
-- `scripts/phase9_formal_summary.py` 的 verify、acceptance、history 从现存分块严格重算统计，输出逐项验收和历史核对。`scripts/phase9_formal_plot.py` 的 draw 从逐步表画 F/17、F/1028 净距。`tests/test_phase9_formal.py`、`tests/test_phase9_formal_stats.py` 共新增 14 项，覆盖完整排程、恢复、错配拒绝、截止、统计与验收边界。
-- `docs/PHASE9_FORMAL.md` 为完整结果与限制。`results/phase9_formal/` 含 config.yaml、acceptance.csv、history.csv、clearance_F.png。first/ 和 second/ 各含 episodes_A.csv 至 episodes_F.csv、actions_A.csv.gz 至 actions_F.csv.gz、episodes.csv、failures.csv、summary.csv、comparisons.csv。两批分别存放，原始数据和全部失败均保留。
-- 既往实现索引。9.1 9d0e6ab 优化 `risk/adaptive_mc.py`、`risk/confidence.py`。9.2 36a22b5 增加 `algorithms/bara_mppi.py` 的 BARALite、`algorithms/drpa_risk.py` 的 DRPARisk64、`risk/shared_mc.py`。9.3 196df73 增加 `algorithms/narrow_passage.py` 的 PassageTracker、`algorithms/drpa_mppi.py` 和 `algorithms/adaptive_mppi.py` 的开关、`evaluation/passage_crossings.py` 的 crossings、`scripts/phase9_narrow.py` 的 PassageTrace。9.4 05d4d3f 完成组合消融。显式名称及构造见 `experiments/scenarios.py`、`scripts/phase3_validate.py`，正式闭环、计时及动作跟踪见 `experiments/benchmark.py` 的 run_episode。
+- `config/phase9_blind.yaml`、`docs/PHASE9_BLIND_PLAN.md` 固定计划、门槛、执行顺序与检验族。`scripts/phase9_blind.py` 的 design 在开发种子 0 核对七组构造与 9.5 快照，schedule 用 [96, 场景零基序号, seed]，_blocks、run 和 analyze 执行断点检查、串行计时和全批重放。独立目录只有一批，不可追加新种子。
+- `evaluation/phase9_blind.py` 的 comparisons、acceptance 检查完整队列并逐项判定。复用 `evaluation/phase9_ablation.py` 的 comparisons、summarize，`scripts/phase9_ablation.py` 的 run_scene、check_prefix、audit_scene、save_tables，`scripts/phase9_formal.py` 的 design、merge_blocks。未改共用实现。
+- `tests/test_phase9_blind.py`、`tests/test_phase9_blind_stats.py` 新增 15 项测试。开发种子 0、模拟时钟、合成数据覆盖协议、错配拒绝、截止边界、F 中断续跑、整批分析前置检查、统计与验收。
+- [9.6 报告](docs/PHASE9_BLIND.md) 对照预注册逐项判定，单列历史 157/180，三批分开展示，附全部配对差及区间、失败与近接案例。`scripts/phase9_blind_plot.py` 的 draw 只读 comparisons.csv 绘制配对图。
+- `results/phase9_blind/` 共 19 个文件。config.yaml 保存协议与生效参数。episodes_A.csv 至 episodes_F.csv、actions_A.csv.gz 至 actions_F.csv.gz 为原始分块。episodes.csv、failures.csv、summary.csv、comparisons.csv、acceptance.csv 和 paired_effects.png 为派生表与图。`HANDOFF.md` 为本次交接。
+- 既往关键实现。9.1 的 `risk/adaptive_mc.py`、`risk/confidence.py`，9.2 的 `algorithms/bara_mppi.py`、`risk/shared_mc.py`、`algorithms/drpa_risk.py`，9.3 的 `algorithms/narrow_passage.py`、`evaluation/passage_crossings.py`。实际构造和闭环见 `scripts/phase3_validate.py` 的 build_planner、`experiments/benchmark.py` 的 run_episode。
 
 ## 3. 已运行验证与真实结果
 
-以下命令均在仓库根目录，PowerShell 设置 `$env:MPLBACKEND = "Agg"`。
+以下命令在仓库根目录执行，MPLBACKEND=Agg，OPENBLAS_NUM_THREADS、MKL_NUM_THREADS、OMP_NUM_THREADS、NUMEXPR_NUM_THREADS 均为 1。
 
-- `python -m pytest -q` 起点 410 passed，最终 424 passed（35.64 s）。`python -m scripts.phase9_ablation --analyze --out results/phase9_ablation` 共享代码提取前后均核验 1,440 回合、512,760 步通过。9.4 开发批两个方法分别 6/52、0/52 通过 Holm，不能合并进正式独立样本。
-- 依序执行 `python -u -m scripts.phase9_formal --batch first`、同命令追加 `--analyze`，再对 second 执行同样两条。first 2,520 回合、882,916 步，原生到达/碰撞/超时 1032/18/210，截止 997/48/215。second 2,520 回合、891,808 步，原生 1022/21/217，截止 982/60/218。12 个分块执行重放全过。总计 5,040 回合、1,774,724 步、1,007 个离散失败。第二批 F/1025 的 MPPI、DRPAMPPI 各两模式共 4 次仅帧间新增，均为离散到达，保留线性判定。
-- Lite-Guide 两批各模式均 180/180，离散、连续碰撞和到达损失全为 0。原生 B、E 各 30/30，动态 90/90，B 各过门 90/90。原生均值 2.151、1.974 ms，F 回合 P95 均值 3.982、4.315 ms。截止 18/59,724、17/61,107 步超期，最差场景 F 0.1283%、B 0.0681%。第一批两种校正检验均通过 13/24，第二批均 17/24。相对六组到达优势均通过，碰撞差跨两批均通过的只有截止相对 BARA-full。
-- `python -W error::FutureWarning -m scripts.phase9_formal_summary` 重复通过。39 条验收记录中两批各 17 项硬性检查全通过，8 行历史对照共 1,440 对原生回合，结局、步数、风险次数、路径长度和离散净距无不符。`python -m scripts.phase9_formal_plot` 完成。报告 25 个链接、14 行总体结果及 24 个到达差和区间已核对。
-- 第二批后台退出码 0。曾出现 `FutureWarning: The behavior of DataFrame concatenation with empty or all-NA entries is deprecated.` 源于 A–E 空穿入字段和 F 数值合并。merge_blocks 已统一数值类型。首次逐字比较文件换行差异引发 `AssertionError`，按行及逐值精确对照均通过，未替换原始数据、未重新计时。当前无未通过测试。
+- `python -m pytest -q` 起点 424 passed，增加专项测试后 439 passed。最终全量回归 439 passed in 29.01s，无未通过项。`python -m scripts.phase9_blind --check` 通过。计时前未使用预留种子。
+- 确认并提交后执行一次 `python -u -m scripts.phase9_blind --run`。同一进程串行 A–F，每场景 420 回合，退出码 0。全批前仅查进度。原生 443,609 步，到达/离散碰撞/超时 1,013/21/226，截止 447,810 步，992/41/227。合计 2,520 回合、891,419 步，515 次失败全部保留，62 次连续碰撞均有离散碰撞，未出现仅帧间新增。
+- `python -u -m scripts.phase9_blind --analyze` 和 `python -W error::FutureWarning -u -m scripts.phase9_blind --analyze` 两次完整重放均通过，第二次前后 19 个文件的 SHA-256 全相同。另逐值核对合并表、失败表、汇总、验收与配对，独立复算精确 p、校正与区间。报告的 24 个链接、七组结局、24 项差值及区间、六场景超期率和三批参照均核对通过。配对图二次渲染曾报 DejaVu Sans 缺中文字形，已显式固定字体族，24 项图形、文字边界与 17 个实心标记核对通过。
+- Lite-Guide 两模式均 180/180 到达，离散及连续碰撞 0，丢失与新增 0。原生 B、E 各 30/30，动态 90/90。原生均值 1.787 ms，F 回合 P95 均值 3.581 ms。截止超期 19/60,680 步（0.0313%），最高 F 6/9,632（0.0623%）。B 两模式各穿门 90/90，相对 BARA-Lite 分别多到达 25、26 次，原生 B 外执行位置与速度完全相同。F/2002 两模式无制动，连续净距仅 12.22 mm。
+- 盲测每种方法各自做 24 项 Holm，精确 McNemar 与整种子置换均通过 17 项，逐项一致。含全部 12 项到达，碰撞仅两模式相对 MPPI、DRPAMPPI 和截止相对 BARA-full。full 截止碰撞 20 次，超期 8.2087%。相对 Lite 的碰撞零差无法判等效。
+- `python -m scripts.phase9_formal_summary` 仍通过，历史 39 行验收和 8 行核对无误。9.5 两批各模式 Lite-Guide 也均 180/180，两法分别通过 13/24、17/24。0–29 和 1000–1029 为 9.5 历史参照。1000–1029 仅在第 7 轮首次评估当时的控制器时属独立批。
 
 ## 4. 未完成事项与下一步第一条指令
 
-1. 9.6 先执行 `git status --short --branch`、`git log -2 --oneline`，读本文件、`docs/PHASE9_FORMAL_PLAN.md`、`docs/PHASE9_FORMAL.md`、`config/phase9_formal.yaml`、`results/phase9_formal/config.yaml`、第 2 节关键实现及测试。对照 `docs/PHASE9_ABLATION.md`、`docs/PHASE9_NARROW.md`、`docs/PHASE9_PILOT.md`、`docs/PHASE8_DEADLINE.md`、`docs/PHASE7_VALIDATION.md`、`docs/PHASE5_BENCHMARK.md`。设置 Agg 后运行 `python -m pytest -q` 和 `python -m scripts.phase9_formal_summary`。无需重跑历史计时。
-2. 在首次接触盲测结果前另行预注册 9.6，列出盲测到达门槛与其他验收线、组别、随机顺序、两个模式及统计族。建议延续七组、两模式、六场景、30 种子，每个模式各 180 对，按 Lite-Guide 减六对照的到达与离散碰撞各做双侧精确 McNemar、按种子整体置换，每法 24 项 Holm、5,000 次种子簇 bootstrap。独立入口、独立目录和断点，不修改 9.5 的批次常量或快照。先用合成数据或开发种子验证。只在获授权开展 9.6 时运行预留 2000–2029。
-3. 串行完整跑完再分析，复核动作与连续碰撞，全部失败计入，逐项判定。与两批历史数据分开展示，写最终报告并更新交接。全量测试后 commit，不 push。不得据盲测调整参数再把同一批称为盲测。
+1. 先运行 `git status --short --branch`、`git log -3 --oneline`，读本交接及 `docs/FINAL_REPORT.md`。对照 `docs/PHASE5_BENCHMARK.md`、`docs/PHASE7_VALIDATION.md`、`docs/PHASE8_DEADLINE.md`，再读 `docs/PHASE9_PILOT.md`、`docs/PHASE9_NARROW.md`、`docs/PHASE9_ABLATION.md`、`docs/PHASE9_FORMAL.md`、`docs/PHASE9_BLIND.md` 和两份预注册。
+2. 把第 7、8、9 轮结论并进 `docs/FINAL_REPORT.md`。保留早期 BARA-full 原始结果和任务书问题，区分算法版本、开发消融、两批历史和首次盲测。对比统一截止下的任务表现、窄门引导收益、动态代价和失败边界。此次 9.6 未改项目总报告。
+3. 核对文档链接、数值与统计范围，运行 `python -m scripts.phase9_formal_summary`、`python -m pytest -q`。如需复核 9.6 用 `python -u -m scripts.phase9_blind --analyze`，不重新计时。更新交接后本地提交，不 push。
 
 ## 5. 关键约束与已排雷结论
 
-- 所有命令、读写和 Git 留在用户指定的 robot_mppi_project。纯 Python + numpy/scipy/matplotlib/pandas/pyyaml/pytest。勿执行 `work/phase7/test_models.py`，它有写入副作用。pytest.ini 仅收集 tests。不要泄露凭据、不压缩、不切模型。任务分工不重复。接近 78–80 轮或 180K–200K 输入时先更新交接再停。
-- Lite-Guide 是显式 BARALite 名称，原探索、软屏障、脱困保留，narrow_guidance 开，narrow_barrier 关。32 候选 × 20 步，128 共享世界单检查点，输出独立复核。通用 bara 段不等于实际构造。不要把新组插入旧七组。只读当前观测，不写死 B 坐标，不读取未来状态。穿门数按实际轨迹首次正向跨越，选门、引导、穿门和到达须区分。
-- 严格负净距才判碰，原速度/加速度限制与仿真 50 ms 步长不变。plan 全部返回后严格 >8 ms 才保留内部更新并执行一次原制动，恰好 8 ms 采纳。不可将单次墙钟当作硬实时保证。F/17 截止 5 次制动后最近 40.88 mm，F/1028 两模式无制动仍近至 1.72 mm。小正净距不保证实际安全，连续线性口径也有曲线误差。
-- 接口中断不代表计时进程失败。先查后台退出状态、快照、场景断点与已存汇总，绝不并发启动第二个计时任务或重测替换。正式两批历史数据已全部提交在本地，无需重跑。
+- 所有操作留在 robot_mppi_project，纯 Python + numpy/scipy/matplotlib/pandas/pyyaml/pytest。pytest.ini 只收集 tests，不执行带副作用的 `work/phase7/test_models.py`。不泄露凭据、不压缩、不切模型、不开子代理。接近 78–80 轮或 180K–200K 输入时更新交接后停。
+- 2000–2029 已全部使用。任何调参后重跑均不得再称为独立盲测。保留所有原始数据和失败，不挑种、不重测替换、不跨批合并检验。9.4 的 0–9 与首批重叠。阶段五未存逐步轨迹，无法追溯连续碰撞。
+- Lite-Guide 是显式 BARALite 变体，32 候选 × 20 步，128 共享世界单档、独立输出复核，原探索、软屏障与原脱困保留，narrow_guidance 开、narrow_barrier 关。通用 bara 段不同于实际构造。只看当前观测，不硬编码 B 或读取未来。过门按实际首次正向穿越，选门、引导、过门和到达分开。
+- 严格负净距才判碰。保留运动约束和 50 ms 步长。完整 plan 返回后严格 >8 ms 执行一次原可行制动，保留内部更新，等于 8 ms 采纳。单次墙钟不保证硬实时，仿真零碰撞无法保证实际安全。阶段七细分与线性复核可能不同，9.5、9.6 保留预注册线性口径。
