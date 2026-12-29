@@ -44,18 +44,20 @@ class PassageTrace:
         if not self.frames:
             self.frames.append(before)
         self.frames.append(after)
-        t = planner.narrow
+        t = getattr(planner, "narrow", None)
+        target = getattr(planner, "escape_target", None)
         active = t is not None and t.gate is not None
-        guide = "none" if planner.escape_target is None else "flank"
+        guide = "none" if target is None else "flank"
         if active and planner.narrow_guidance:
             guide = t.stage
-        tx, ty = planner.escape_target or (np.nan, np.nan)
+        tx, ty = target or (np.nan, np.nan)
         cx, cy = t.gate.points[1] if active else (np.nan, np.nan)
         self.rows.append(dict(
             x=after.robot.x, y=after.robot.y, guide=guide, target_x=tx, target_y=ty,
             tracked_stage=t.stage if t else "off", event=t.event if t else "off",
             center_x=cx, center_y=cy, route_gap_m=t.clearance if active else np.nan,
-            relaxed_samples=planner.relaxed_samples, flank_count=planner.escape_count,
+            relaxed_samples=getattr(planner, "relaxed_samples", 0),
+            flank_count=getattr(planner, "escape_count", 0),
             crossing="none", gate=np.nan, offset_m=np.nan,
         ))
 

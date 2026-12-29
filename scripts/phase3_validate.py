@@ -24,7 +24,7 @@ from algorithms.risk_mppi import RiskMPPI
 from environment.robot import RobotParams
 from environment.scenarios import Scenario
 from environment.simulator import Observation, Simulator
-from experiments.scenarios import NARROW_VARIANTS
+from experiments.scenarios import LITE_DISABLED, NARROW_VARIANTS
 
 
 ALGORITHMS = ("DWA", "MPPI", "RiskMPPI")
@@ -42,6 +42,12 @@ def build_planner(algorithm: str, seed: int, cfg: dict) -> Planner:
     params = RobotParams(**cfg["robot"])
     dt = cfg["simulation"]["dt"]
     rng = np.random.default_rng([seed, 31])
+    if algorithm in LITE_DISABLED:
+        # Start with the actual Lite implementation and change exactly one
+        # outer switch before the first observation or proposal draw.
+        planner = build_planner("BARA-Lite", seed, cfg)
+        setattr(planner, LITE_DISABLED[algorithm], False)
+        return planner
     if algorithm == "DWA":
         return DWA(params, dt, rng, horizon=cfg["mppi"]["horizon"], **cfg["dwa"])
     if algorithm == "MPPI":

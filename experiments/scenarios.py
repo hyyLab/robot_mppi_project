@@ -22,7 +22,13 @@ NARROW_VARIANTS = {
     "Lite-Guide": dict(narrow_guidance=True, narrow_barrier=False),
     "BARA-Narrow": dict(narrow_guidance=True, narrow_barrier=True),
 }
+LITE_DISABLED = {
+    "Lite-NoRisk": "risk_budget_enabled",
+    "Lite-NoExplore": "adaptive_exploration",
+    "Lite-NoEscape": "escape_enabled",
+}
 ALGORITHM_ALIASES = {
+    **{name.lower(): name for name in LITE_DISABLED},
     "dwa": "DWA",
     "mppi": "MPPI", "standard_mppi": "MPPI",
     "riskmppi": "RiskMPPI", "risk_mppi": "RiskMPPI", "risk-aware": "RiskMPPI",
