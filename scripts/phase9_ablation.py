@@ -64,8 +64,9 @@ def design(cfg):
                 bootstrap_draws=5000, bootstrap_seed=5000, preregistration=plan)
 
 
-def check_prefix(rows, scene, path, *, resume=False):
-    expected = list(schedule(scene))
+def check_prefix(rows, scene, path, *, resume=False, expected=None):
+    if expected is None:
+        expected = list(schedule(scene))
     end = 0
     for i, row in enumerate(rows):
         if (i >= len(expected) or (tuple(row[k] for k in KEY), row["order_position"]) != expected[i]
@@ -97,39 +98,48 @@ def run(out, scenes=SCENARIO_NAMES):
         snapshot.write_text(yaml.safe_dump(settings, allow_unicode=True, sort_keys=False),
                             encoding="utf-8")
     for scene in scenes:
-        checkpoint = out / f"episodes_{scene}.csv"
-        path = out / f"actions_{scene}.csv.gz"
-        rows = _read_rows(checkpoint)
-        check_prefix(rows, scene, path, resume=True)
-        for key, pos in list(schedule(scene))[len(rows):]:
-            _, seed, name, mode = key
-            log = PassageTrace()
-            row = run_episode(scene, seed, name, cfg, deadline_ms=MODES[mode],
-                              trace=True, on_step=log.record)
-            extra, counts = log.finish(cfg)
-            actions = pd.concat([pd.DataFrame(row.pop("actions")), extra], axis=1)
-            if len(actions) != row["steps"] or actions.step.isna().any():
-                raise ValueError(f"trace length mismatch {key}")
-            if not row["config_mc_checkpoints"]:
-                for statistic in ("mean", "p95", "max"):
-                    row[f"risk_time_{statistic}_ms"] = None
-                row["risk_samples_per_update_mean"] = 64 if name in ("RiskMPPI", "DRPA-Risk64") else 0
-            with gzip.open(path, "at", newline="", encoding="utf-8", compresslevel=4) as stream:
-                actions.assign(**dict(zip(KEY, key))).to_csv(stream, header=not rows, index=False)
-            row.update(mode=mode, order_position=pos, trace_end=path.stat().st_size, **counts)
-            rows.append(row)
-            _write_rows(checkpoint, rows)
-            if pos == len(ALGORITHMS) * len(MODES):
-                print(scene, seed, len(rows), "committed", flush=True)
-        check_prefix(rows, scene, path)
-        print(scene, "complete", len(rows), sum(r["steps"] for r in rows), "steps", flush=True)
+        run_scene(out, scene, cfg, list(schedule(scene)), len(ALGORITHMS) * len(MODES))
 
 
-def audit_scene(out, scene, cfg):
+def run_scene(out, scene, cfg, expected, block_size):
+    """Write one serial block, committing the gzip offset with each episode."""
+    checkpoint = out / f"episodes_{scene}.csv"
+    path = out / f"actions_{scene}.csv.gz"
+    rows = _read_rows(checkpoint)
+    # Before the first full row pandas may infer the Lite checkpoint as float.
+    for row in rows:
+        if row["config_mc_checkpoints"] == 128:
+            row["config_mc_checkpoints"] = "128"
+    check_prefix(rows, scene, path, resume=True, expected=expected)
+    for key, pos in expected[len(rows):]:
+        _, seed, name, mode = key
+        log = PassageTrace()
+        row = run_episode(scene, seed, name, cfg, deadline_ms=MODES[mode],
+                          trace=True, on_step=log.record)
+        extra, counts = log.finish(cfg)
+        actions = pd.concat([pd.DataFrame(row.pop("actions")), extra], axis=1)
+        if len(actions) != row["steps"] or actions.step.isna().any():
+            raise ValueError(f"trace length mismatch {key}")
+        if not row["config_mc_checkpoints"]:
+            for statistic in ("mean", "p95", "max"):
+                row[f"risk_time_{statistic}_ms"] = None
+            row["risk_samples_per_update_mean"] = 64 if name in ("RiskMPPI", "DRPA-Risk64") else 0
+        with gzip.open(path, "at", newline="", encoding="utf-8", compresslevel=4) as stream:
+            actions.assign(**dict(zip(KEY, key))).to_csv(stream, header=not rows, index=False)
+        row.update(mode=mode, order_position=pos, trace_end=path.stat().st_size, **counts)
+        rows.append(row)
+        _write_rows(checkpoint, rows)
+        if pos == block_size:
+            print(scene, seed, len(rows), "committed", flush=True)
+    check_prefix(rows, scene, path, expected=expected)
+    print(scene, "complete", len(rows), sum(r["steps"] for r in rows), "steps", flush=True)
+
+
+def audit_scene(out, scene, cfg, *, expected=None):
     """Audit recorded times and executed motion without altering the original decisions."""
     rows = _read_rows(out / f"episodes_{scene}.csv")
     path = out / f"actions_{scene}.csv.gz"
-    check_prefix(rows, scene, path)
+    check_prefix(rows, scene, path, expected=expected)
     actions = pd.read_csv(path, float_precision="round_trip")
     if len(actions) != sum(r["steps"] for r in rows):
         raise ValueError("wrong action count")
@@ -197,6 +207,11 @@ def analyze(out):
     episodes = pd.concat([audit_scene(out, sc, cfg) for sc in SCENARIO_NAMES], ignore_index=True)
     table = summarize(episodes)
     contrasts = comparisons(episodes, PAIRS)
+    save_tables(out, episodes, table, contrasts)
+
+
+def save_tables(out, episodes, table, contrasts):
+    """Publish derived CSVs once, checking existing results on a repeat audit."""
     for name, data in [("episodes", episodes), ("summary", table), ("comparisons", contrasts),
                        ("failures", episodes[episodes.outcome != "reached"])]:
         path = out / f"{name}.csv"

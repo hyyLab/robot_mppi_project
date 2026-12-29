@@ -1,0 +1,310 @@
+config:
+  simulation:
+    dt: 0.05
+    max_steps: 600
+    goal_tolerance: 0.25
+  robot:
+    max_v: 1.0
+    max_w: 1.5
+    max_acc_v: 1.0
+    max_acc_w: 2.0
+    radius: 0.25
+  dwa:
+    v_samples: 9
+    w_samples: 17
+  mppi:
+    horizon: 20
+    num_samples: 32
+    temperature: 0.5
+    noise_sigma:
+    - 0.45
+    - 0.85
+    noise_block: 8
+  risk:
+    collision_threshold: 0.05
+    mc_samples: 64
+    velocity_sigma: 0.12
+    soft_weight: 12.0
+    hard_weight: 18.0
+  bara:
+    risk_budget_enabled: true
+    budget_strategy: threshold
+    adaptive_exploration: false
+    escape_enabled: false
+    confidence: 0.95
+    mc_checkpoints:
+    - 128
+    - 384
+    geometry_screen: true
+candidate: Lite-Guide
+effective:
+  narrow_guidance: true
+  narrow_barrier: false
+  risk_budget_enabled: true
+  budget_strategy: threshold
+  geometry_screen: true
+  adaptive_exploration: true
+  escape_enabled: true
+  exploration_distance: 0.8
+  variance_limits:
+  - 0.5
+  - 2.0
+  barrier_margin: 0.38
+  barrier_weight: 4.0
+  min_progress: 0.1
+  trap_radius: 0.2
+  guide_margin: 0.6
+  repulsion_weight: 1.5
+  escape_timeout: 360
+  shared_worlds: true
+  mc_checkpoints:
+  - 128
+streams:
+  control: 31
+  risk: 32
+  order: 95
+variants:
+  MPPI:
+    planner: MPPI
+    mc_checkpoints: []
+    mc_samples: null
+    narrow_guidance: false
+    narrow_barrier: false
+    adaptive_exploration: false
+    escape_enabled: false
+    risk_budget_enabled: false
+    shared_worlds: false
+  RiskMPPI:
+    planner: RiskMPPI
+    mc_checkpoints: []
+    mc_samples: 64
+    narrow_guidance: false
+    narrow_barrier: false
+    adaptive_exploration: false
+    escape_enabled: false
+    risk_budget_enabled: false
+    shared_worlds: false
+  DRPAMPPI:
+    planner: DRPAMPPI
+    mc_checkpoints: []
+    mc_samples: null
+    narrow_guidance: false
+    narrow_barrier: false
+    adaptive_exploration: false
+    escape_enabled: true
+    risk_budget_enabled: false
+    shared_worlds: false
+  BARA-full:
+    planner: BARAMPPI
+    mc_checkpoints:
+    - 128
+    - 384
+    mc_samples: null
+    narrow_guidance: false
+    narrow_barrier: false
+    adaptive_exploration: true
+    escape_enabled: true
+    risk_budget_enabled: true
+    shared_worlds: false
+  DRPA-Risk64:
+    planner: DRPARisk64
+    mc_checkpoints: []
+    mc_samples: 64
+    narrow_guidance: false
+    narrow_barrier: false
+    adaptive_exploration: false
+    escape_enabled: true
+    risk_budget_enabled: false
+    shared_worlds: false
+  BARA-Lite:
+    planner: BARALite
+    mc_checkpoints:
+    - 128
+    mc_samples: null
+    narrow_guidance: false
+    narrow_barrier: false
+    adaptive_exploration: true
+    escape_enabled: true
+    risk_budget_enabled: true
+    shared_worlds: true
+  Lite-Guide:
+    planner: BARALite
+    mc_checkpoints:
+    - 128
+    mc_samples: null
+    narrow_guidance: true
+    narrow_barrier: false
+    adaptive_exploration: true
+    escape_enabled: true
+    risk_budget_enabled: true
+    shared_worlds: true
+algorithms:
+- MPPI
+- RiskMPPI
+- DRPAMPPI
+- BARA-full
+- DRPA-Risk64
+- BARA-Lite
+- Lite-Guide
+pairs:
+- - Lite-Guide
+  - MPPI
+- - Lite-Guide
+  - RiskMPPI
+- - Lite-Guide
+  - DRPAMPPI
+- - Lite-Guide
+  - BARA-full
+- - Lite-Guide
+  - DRPA-Risk64
+- - Lite-Guide
+  - BARA-Lite
+batches:
+  first:
+  - 0
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  - 6
+  - 7
+  - 8
+  - 9
+  - 10
+  - 11
+  - 12
+  - 13
+  - 14
+  - 15
+  - 16
+  - 17
+  - 18
+  - 19
+  - 20
+  - 21
+  - 22
+  - 23
+  - 24
+  - 25
+  - 26
+  - 27
+  - 28
+  - 29
+  second:
+  - 1000
+  - 1001
+  - 1002
+  - 1003
+  - 1004
+  - 1005
+  - 1006
+  - 1007
+  - 1008
+  - 1009
+  - 1010
+  - 1011
+  - 1012
+  - 1013
+  - 1014
+  - 1015
+  - 1016
+  - 1017
+  - 1018
+  - 1019
+  - 1020
+  - 1021
+  - 1022
+  - 1023
+  - 1024
+  - 1025
+  - 1026
+  - 1027
+  - 1028
+  - 1029
+scenarios:
+- A
+- B
+- C
+- D
+- E
+- F
+modes:
+  native: null
+  deadline: 8.0
+bootstrap_draws: 5000
+bootstrap_seed: 5000
+holm_family_size: 24
+preregistration: '# 9.5 · Lite-Guide 正式验证预注册
+
+
+  从干净的 `05d4d3f` 出发，410 项测试和 9.4 的 1,440 回合重放通过。首次正式计时前冻结本协议和[输入与生效参数](../config/phase9_formal.yaml)。历史批已见，0–9
+  用过开发消融，两批均不能作盲测。预留 2000–2029 仅供后续独立盲测，本轮禁止使用。
+
+
+  ## 固定方案
+
+
+  通过 `experiments.benchmark.run_episode` 传入显式名称 `Lite-Guide`，由 `scripts.phase3_validate.build_planner`
+  构造 `BARALite`。不改通用构造器、默认配置、旧七组列表或控制器。B 的双开在开发批没有新增到达，最差净距提高但平均下降，本轮不追加可选双开，不根据结果切换版本。
+
+
+  - 32 候选 × 20 步（1 s），温度 0.5，控制标准差 (0.45, 0.85)，噪声块长 8。地图用 default_rng(seed)，运动按 SeedSequence(seed).spawn
+  每障碍分流。控制与风险分别用 default_rng([seed, 31])、default_rng([seed, 32])。每回合重建，同场景、种子共享外部条件，规划器只看当前观测。
+
+  - 速度误差标准差 0.12，风险阈值 0.05，软/硬权重 12/18。Lite 保留风险、threshold、几何快筛、恒速误差包络。未分离的候选共享单档
+  128 世界，按 95% 双侧 Clopper–Pearson 上界计价。输出独立复核，每步最多 4,224 次。保留原探索和软屏障（距离 0.8、方差比例 0.5–2、边距
+  0.38、权重 4）及原脱困（进度窗 20、最小进度 0.10、困陷半径 0.20、引导余量 0.60、排斥权重 1.5、超时 360）。仅开 narrow_guidance，关
+  narrow_barrier。沿用[窄门规则](PHASE9_NARROW.md)，停滞 50 步、冷却 80 步，原绕行优先。
+
+  - 通用 bara 段的开关由具体名称覆盖。BARA-full 开原探索和脱困，检查点 128/384。BARA-Lite 同主方案但关窄门引导。RiskMPPI
+  和 DRPA-Risk64 各用固定 64 世界点估计，后者开原脱困。MPPI 和 DRPAMPPI 无风险采样，后者开原脱困。
+
+
+  ## 两批与执行顺序
+
+
+  先 first（0–29）全六场景、两模式，再 second（1000–1029）。每批依次 A–F、每场景升序 30 种子，每组每模式 180 回合，合计 5,040
+  回合。下列顺序与 (native, deadline) 取笛卡尔积，算法在外。用 default_rng([95, 场景零基序号, seed]).permutation(14)
+  在区组内打乱，串行各跑一次。保留所有失败，不删种、不以重测替换。独立目录每批分场景保存逐步 gzip、逐回合原子断点和完整汇总。续跑校验快照、前缀和动作长度。
+
+
+  1. MPPI
+
+  2. RiskMPPI
+
+  3. DRPAMPPI
+
+  4. BARA-full
+
+  5. DRPA-Risk64
+
+  6. BARA-Lite
+
+  7. Lite-Guide
+
+
+  仅计完整 plan(obs)，构造及写盘不计。原生直接执行，截止模式严格大于 8 ms 才弃用该步输出，保留内部更新并执行[原制动](PHASE8_DEADLINE.md)，线/角速度绝对值分别最多减
+  0.05/0.10 至零。仿真 50 ms/步、600 步上限，半径和到达容差均 0.25 m，线/角速度上限 1.0/1.5，加速度上限 1.0/2.0。按原仿真器判断到达、离散碰撞、超时。严格负净距才碰撞。另对每个回合含初帧按[阶段七](PHASE7_VALIDATION.md)线性相对运动复核连续碰撞、帧间穿入及仅连续新增，不改离散结局。用保存耗时、计划动作和制动重放实际执行过程，不重计时。
+
+
+  ## 比较族和区间
+
+
+  每批单独分析，每个模式按场景、种子配对。Lite-Guide 分别减其余六组。全场景六对 × 原生与截止 × 到达和离散碰撞两终点，每批每方法 24 项。双侧精确
+  McNemar 对不一致对做二项检验，无不一致取 1。另按种子整体交换六场景的算法标签，用每种子差值和的正负号分布计算双侧精确置换概率。每批两个方法各在自身 24
+  项内做 Holm，α = 0.05。分别报告通过数和结论差异，不跨批合并。每个差值按种子等权，完整保留六场景和配对，用 default_rng(5000) 有放回抽取
+  30 簇，5,000 次取 2.5% 和 97.5% 分位，区间未多重校正。退化区间不证明等效。连续碰撞用于安全复核，分场景、耗时、净距、损失和历史数据仅描述。
+
+
+  ## 验收
+
+
+  按 Lite-Guide 每批分别判定，未完成批记未验证。原生到达 first ≥157/180（争取 165），second ≥154/180。每批 B ≥15/30、E
+  30/30、C/D/F 合计 ≥89/90。原生离散碰撞 0、帧间不新增。每回合平均规划时间再等权均值 ≤3 ms，F 各回合 P95 再平均 ≤8 ms。
+
+
+  截止按总超期步数除以总执行步数，全批 ≤1%、每场景 ≤3%。到达净损失为自身原生减截止，≤3/180，另列丢失和新增。截止离散碰撞目标 0，1 次未达零目标，超过
+  1 次不通过，另核验连续新增。零观测不保证安全，墙钟采纳截止不保证硬实时。
+
+  '

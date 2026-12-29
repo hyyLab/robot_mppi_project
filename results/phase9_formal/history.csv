@@ -1,0 +1,9 @@
+batch,history,algorithm,n,reached,prior_reached,mean_ms,prior_mean_ms,outcome_mismatches,steps_mismatches,risk_evaluations_mismatches,path_length_m_mismatches,min_clearance_m_mismatches
+first,phase5_benchmark,BARA-full,180,157,157,3.4631578897147373,10.451538370312166,0,0,0,0,0
+first,phase5_benchmark,DRPAMPPI,180,149,149,0.8538425624252665,0.6530432411543496,0,0,0,0,0
+first,phase5_benchmark,MPPI,180,113,113,0.8071752585266163,0.6418307007997317,0,0,0,0,0
+first,phase5_benchmark,RiskMPPI,180,120,120,2.1529743402910704,1.6884080361496028,0,0,0,0,0
+second,phase7_benchmark,BARA-full,180,154,154,3.5150007870177093,11.667730799230615,0,0,0,0,0
+second,phase7_benchmark,DRPAMPPI,180,147,147,0.7402073167467523,0.7102401165362557,0,0,0,0,0
+second,phase7_benchmark,MPPI,180,110,110,0.7183007887361694,0.6926534246482386,0,0,0,0,0
+second,phase7_benchmark,RiskMPPI,180,119,119,2.03035009256532,1.819926469917792,0,0,0,0,0
