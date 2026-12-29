@@ -10,6 +10,7 @@ endpoint.
 
 from dataclasses import dataclass
 from enum import Enum
+from functools import lru_cache
 from numbers import Integral, Real
 
 import numpy as np
@@ -100,6 +101,19 @@ def clopper_pearson_interval(
     return BinomialInterval(successes, trials, lower, upper, confidence)
 
 
+@lru_cache(maxsize=16)
+def interval_table(trials: int, confidence: float, looks: int) -> tuple[np.ndarray, np.ndarray]:
+    """Precompute the exact same two-sided limits for all possible hit counts."""
+    _, n = _validate_counts(0, trials)
+    _, looks = _validate_counts(0, looks)
+    tail = (1 - _validate_confidence(confidence)) / (2 * looks)
+    k = np.arange(1, n + 1)
+    lower = np.r_[0.0, beta.ppf(tail, k, n - k + 1)]
+    upper = np.r_[beta.ppf(1 - tail, k, n - k + 1), 1.0]
+    lower.flags.writeable = upper.flags.writeable = False
+    return lower, upper
+
+
 def confidence_interval(*args, **kwargs) -> BinomialInterval:
     """Readable alias for :func:`clopper_pearson_interval`."""
     return clopper_pearson_interval(*args, **kwargs)
@@ -152,5 +166,5 @@ classify = classify_interval
 __all__ = [
     "CHECKPOINTS", "DEFAULT_CONFIDENCE", "RiskDecision", "BinomialInterval",
     "clopper_pearson_interval", "clopper_pearson", "cp_interval",
-    "confidence_interval", "classify_interval", "classify", "decision",
+    "interval_table", "confidence_interval", "classify_interval", "classify", "decision",
 ]

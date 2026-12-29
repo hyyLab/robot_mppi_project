@@ -20,7 +20,7 @@ from environment.obstacles import ObstacleState
 from .confidence import (
     CHECKPOINTS,
     DEFAULT_CONFIDENCE,
-    BinomialInterval,
+    interval_table,
     RiskDecision,
     classify_interval,
     clopper_pearson_interval,
@@ -136,22 +136,6 @@ def _validate_strategy(strategy: str) -> str:
     return strategy
 
 
-def _nominal_gaps(
-    xy: np.ndarray, obstacles: tuple[ObstacleState, ...], dt: float, radius: float
-) -> np.ndarray:
-    """Signed gaps against the mean constant-velocity forecast."""
-    n, horizon, _ = xy.shape
-    times = dt * np.arange(1, horizon + 1)
-    gaps = np.full((n, horizon), np.inf, dtype=float)
-    for obj in obstacles:
-        centre_x = obj.x + obj.vx * times
-        centre_y = obj.y + obj.vy * times
-        gap = np.hypot(xy[:, :, 0] - centre_x, xy[:, :, 1] - centre_y)
-        gap -= radius + obj.radius
-        np.minimum(gaps, gap, out=gaps)
-    return gaps
-
-
 def geometric_bounds(
     xy: np.ndarray,
     obstacles: tuple[ObstacleState, ...],
@@ -178,36 +162,27 @@ def geometric_bounds(
         raise ValueError("velocity_sigma must be finite and nonnegative")
     lower = np.zeros(len(xy), dtype=float)
     upper = np.zeros(len(xy), dtype=float)
-    if not obstacles:
+    if not obstacles or not xy.shape[1]:
         return lower, upper
-    gaps = _nominal_gaps(xy, obstacles, dt, radius)
     times = dt * np.arange(1, xy.shape[1] + 1, dtype=float)
-    sigma = float(velocity_sigma)
-    for i in range(len(xy)):
-        lower_i = 0.0
-        upper_i = 0.0
-        for obj in obstacles:
-            obj_gaps = np.hypot(
-                xy[i, :, 0] - (obj.x + obj.vx * times),
-                xy[i, :, 1] - (obj.y + obj.vy * times),
-            ) - (radius + obj.radius)
-            if obj.vx == 0 and obj.vy == 0 or sigma == 0:
-                if np.any(obj_gaps < 0):
-                    lower_i = 1.0
-                continue
-            for gap, t in zip(obj_gaps, times):
-                if gap < 0:
-                    margin = -float(gap)
-                    lower_i = max(lower_i, 1.0 - np.exp(-0.5 * (margin / (t * sigma)) ** 2))
-                    # A nominal penetration has no useful finite tail upper
-                    # bound.  Keep the interval conservative and let the
-                    # confidence layer decide from MC samples if needed.
-                    upper_i = 1.0
-                else:
-                    upper_i += np.exp(-0.5 * (float(gap) / (t * sigma)) ** 2)
-        lower[i] = min(1.0, lower_i)
-        upper[i] = min(1.0, max(lower[i], upper_i))
-    return lower, upper
+    scale = times * velocity_sigma
+    for obj in obstacles:
+        gap = np.hypot(
+            xy[:, :, 0] - (obj.x + obj.vx * times),
+            xy[:, :, 1] - (obj.y + obj.vy * times),
+        ) - (radius + obj.radius)
+        inside = gap < 0
+        if (obj.vx == obj.vy == 0) or velocity_sigma == 0:
+            lower[inside.any(axis=1)] = 1.0
+            continue
+        tail = np.exp(-0.5 * (gap / scale) ** 2)
+        # For a penetration the upper bound saturates at one. Else add
+        # in the original obstacle/time order to keep seeded rollouts stable.
+        lower = np.maximum(lower, np.where(inside, 1 - tail, 0).max(axis=1))
+        tail[inside] = 1.0
+        tail[:, 0] += upper
+        upper = np.cumsum(tail, axis=1)[:, -1]
+    return lower, np.minimum(1.0, np.maximum(lower, upper))
 
 
 def _builtin_sampler(
@@ -224,7 +199,9 @@ def _builtin_sampler(
     # a given candidate.  A later batch or a different active-arm ordering
     # therefore cannot change the random worlds used by another strategy.
     seeds = rng.integers(0, 2**63, size=len(xy), dtype=np.int64)
-    streams = [np.random.default_rng(int(seed)) for seed in seeds]
+    # Draw all seeds even if geometry resolves every path. Instantiate only
+    # streams that will be sampled, and retain them across checkpoints.
+    streams: dict[int, np.random.Generator] = {}
 
     def sample(indices: np.ndarray, count: int) -> np.ndarray:
         result = np.zeros((len(indices), count), dtype=bool)
@@ -234,6 +211,9 @@ def _builtin_sampler(
         for start in range(0, len(indices), 64):
             block_ids = indices[start:start + 64]
             paths = xy[block_ids]
+            for i in block_ids:
+                if i not in streams:
+                    streams[i] = np.random.default_rng(int(seeds[i]))
             hit = np.zeros((len(block_ids), count), dtype=bool)
             for obj in obstacles:
                 if obj.vx == 0 and obj.vy == 0 or velocity_sigma == 0:
@@ -245,11 +225,14 @@ def _builtin_sampler(
                     streams[int(candidate)].normal(0.0, velocity_sigma, size=(count, 2))
                     for candidate in block_ids
                 ], axis=0)
-                centres = np.empty((len(block_ids), count, len(times), 2), dtype=float)
-                centres[:, :, :, 0] = obj.x + times[None, None, :] * (obj.vx + errors[:, :, 0, None])
-                centres[:, :, :, 1] = obj.y + times[None, None, :] * (obj.vy + errors[:, :, 1, None])
-                distance = np.sum((paths[:, None, :, :] - centres) ** 2, axis=3)
-                hit |= (distance < (radius + obj.radius) ** 2).any(axis=2)
+                # Separate the two coordinates so no (N, M, H, 2) buffers
+                # or reduction over the final, two-element axis are needed.
+                dx = paths[:, None, :, 0] - (obj.x + times * (obj.vx + errors[:, :, 0, None]))
+                dy = paths[:, None, :, 1] - (obj.y + times * (obj.vy + errors[:, :, 1, None]))
+                np.square(dx, out=dx)
+                np.square(dy, out=dy)
+                dx += dy
+                hit |= (dx < (radius + obj.radius) ** 2).any(axis=2)
             result[start:start + len(block_ids)] = hit
         return result
 
@@ -294,6 +277,8 @@ class AdaptiveMCEvaluator:
         self.threshold = float(threshold)
         self.confidence = float(confidence)
         self.checkpoints = points
+        self._tables = {n: interval_table(n, self.confidence, len(points))
+                        for n in points if n <= 8192}
         self.velocity_sigma = float(velocity_sigma)
         self.rng = rng if rng is not None else np.random.default_rng()
 
@@ -373,10 +358,7 @@ class AdaptiveMCEvaluator:
         for checkpoint in self.checkpoints:
             if not len(active):
                 break
-            if strategy == "uniform":
-                requested = active.copy()
-            else:
-                requested = active.copy()
+            requested = active
             added = checkpoint - previous
             if added <= 0:
                 continue
@@ -386,13 +368,20 @@ class AdaptiveMCEvaluator:
                 raise ValueError("sampler must return shape (len(indices), count)")
             hits[requested] += events.sum(axis=1)
             samples[requested] = checkpoint
+            probability[requested] = hits[requested] / checkpoint
+            if checkpoint in self._tables:
+                lo, hi = self._tables[checkpoint]
+                lower[requested] = lo[hits[requested]]
+                upper[requested] = hi[hits[requested]]
+            else:
+                # Bound table storage for arbitrary user-defined checkpoints.
+                for i in requested:
+                    interval = clopper_pearson_interval(
+                        int(hits[i]), checkpoint, self.confidence, checkpoints=self.checkpoints
+                    )
+                    lower[i], upper[i] = interval.lower, interval.upper
             for i in requested:
-                probability[i] = hits[i] / samples[i]
-                interval = clopper_pearson_interval(
-                    int(hits[i]), int(samples[i]), self.confidence, checkpoints=self.checkpoints
-                )
-                lower[i], upper[i] = interval.lower, interval.upper
-                decisions[i] = classify_interval(interval, threshold=self.threshold)
+                decisions[i] = classify_interval(lower[i], upper[i], self.threshold)
             elapsed_ms = (perf_counter_ns() - tic) / 1e6
             elapsed[requested] += elapsed_ms
             evaluations = len(requested) * added
