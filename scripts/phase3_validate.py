@@ -24,6 +24,7 @@ from algorithms.risk_mppi import RiskMPPI
 from environment.robot import RobotParams
 from environment.scenarios import Scenario
 from environment.simulator import Observation, Simulator
+from experiments.scenarios import NARROW_VARIANTS
 
 
 ALGORITHMS = ("DWA", "MPPI", "RiskMPPI")
@@ -52,13 +53,14 @@ def build_planner(algorithm: str, seed: int, cfg: dict) -> Planner:
     if algorithm == "RiskMPPI":
         return RiskMPPI(params, dt, rng, risk_rng=np.random.default_rng([seed, 32]),
                         **cfg["mppi"], **cfg["risk"])
-    if algorithm in {"BARA-Lite", "DRPA-Risk64"}:
+    if algorithm in NARROW_VARIANTS or algorithm == "DRPA-Risk64":
         # These named variants fix the inner budget independently of RiskMPPI.
         risk = dict(cfg["risk"])
         risk.pop("mc_samples", None)
         cls = DRPARisk64
-        if algorithm == "BARA-Lite":
+        if algorithm in NARROW_VARIANTS:
             cls = BARALite
+            risk.update(NARROW_VARIANTS[algorithm])
             risk["confidence"] = cfg.get("bara", {}).get("confidence", 0.95)
         return cls(params, dt, rng, risk_rng=np.random.default_rng([seed, 32]),
                    **cfg["mppi"], **risk)

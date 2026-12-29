@@ -15,13 +15,21 @@ ALGORITHM_NAMES = (
     "DWA", "MPPI", "RiskMPPI", "AdaptiveMPPI", "DRPAMPPI",
     "BARA-budget", "BARA-full",
 )
+# Explicit opt-ins only. Keep the phase-eight ordering above unchanged.
+NARROW_VARIANTS = {
+    "BARA-Lite": dict(narrow_guidance=False, narrow_barrier=False),
+    "Lite-Barrier": dict(narrow_guidance=False, narrow_barrier=True),
+    "Lite-Guide": dict(narrow_guidance=True, narrow_barrier=False),
+    "BARA-Narrow": dict(narrow_guidance=True, narrow_barrier=True),
+}
 ALGORITHM_ALIASES = {
     "dwa": "DWA",
     "mppi": "MPPI", "standard_mppi": "MPPI",
     "riskmppi": "RiskMPPI", "risk_mppi": "RiskMPPI", "risk-aware": "RiskMPPI",
     "adaptivemppi": "AdaptiveMPPI", "adaptive_mppi": "AdaptiveMPPI",
     "drpampi": "DRPAMPPI", "drpa_mppi": "DRPAMPPI",
-    "bara-lite": "BARA-Lite", "drpa-risk64": "DRPA-Risk64",
+    **{name.lower(): name for name in NARROW_VARIANTS},
+    "drpa-risk64": "DRPA-Risk64",
     "bara": "BARA-budget", "bara-budget": "BARA-budget", "bara_budget": "BARA-budget",
     "bara-full": "BARA-full", "bara_full": "BARA-full", "full": "BARA-full",
 }

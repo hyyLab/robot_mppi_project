@@ -11,9 +11,12 @@ from .base import PlanDebug, Rollout, clearance, rollout
 from .mppi import MPPI
 
 
-def barrier_cost(gaps: np.ndarray, margin: float) -> np.ndarray:
+def barrier_cost(gaps: np.ndarray, margin: float, *, relaxed=None) -> np.ndarray:
     """Mean squared proximity per path, finite even for penetration."""
-    return np.mean(np.maximum(0.0, 1.0 - gaps / margin) ** 2, axis=1)
+    penalty = np.maximum(0.0, 1.0 - gaps / margin) ** 2
+    if relaxed is not None:
+        penalty[relaxed] *= .25
+    return np.mean(penalty, axis=1)
 
 
 class AdaptiveMPPI(MPPI):
@@ -70,8 +73,11 @@ class AdaptiveMPPI(MPPI):
         # Scale standard deviations by the square root, never compound across steps.
         return self.noise_sigma * np.sqrt(self.last_variance_scale)
 
+    def _barrier_cost(self, paths: Rollout, gaps: np.ndarray) -> np.ndarray:
+        return barrier_cost(gaps, self.barrier_margin)
+
     def _costs(self, obs: Observation, paths: Rollout, gaps: np.ndarray) -> np.ndarray:
         costs = super()._costs(obs, paths, gaps)
         if self.adaptive_exploration and self.barrier_weight:
-            costs += self.barrier_weight * barrier_cost(gaps, self.barrier_margin)
+            costs += self.barrier_weight * self._barrier_cost(paths, gaps)
         return costs

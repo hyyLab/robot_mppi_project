@@ -10,7 +10,8 @@ import numpy as np
 from environment.robot import RobotParams
 from environment.simulator import Observation
 
-from .adaptive_mppi import AdaptiveMPPI
+from .adaptive_mppi import AdaptiveMPPI, barrier_cost
+from .narrow_passage import PassageTracker
 from .base import PlanDebug, Rollout, check_count, rollout
 
 
@@ -73,7 +74,8 @@ class DRPAMPPI(AdaptiveMPPI):
         *, escape_enabled: bool = True, adaptive_exploration: bool = False,
         progress_window: int = 20, min_progress: float = 0.10,
         trap_radius: float = 0.20, guide_margin: float = 0.60,
-        repulsion_weight: float = 1.5, escape_timeout: int = 360, **kwargs,
+        repulsion_weight: float = 1.5, escape_timeout: int = 360,
+        narrow_guidance: bool = False, narrow_barrier: bool = False, **kwargs,
     ):
         super().__init__(robot_params, dt, rng, adaptive_exploration=adaptive_exploration, **kwargs)
         if not isinstance(escape_enabled, bool):
@@ -85,6 +87,13 @@ class DRPAMPPI(AdaptiveMPPI):
                 raise ValueError("progress and distance thresholds must be positive and finite")
         if not np.isfinite(repulsion_weight) or repulsion_weight < 0:
             raise ValueError("repulsion_weight must be finite and nonnegative")
+        if not isinstance(narrow_guidance, bool) or not isinstance(narrow_barrier, bool):
+            raise ValueError("narrow_guidance and narrow_barrier must be boolean")
+        self.narrow_guidance = narrow_guidance and escape_enabled
+        self.narrow_barrier = narrow_barrier and adaptive_exploration
+        self.narrow = (PassageTracker(robot_params.radius, self.barrier_margin)
+                       if self.narrow_guidance or self.narrow_barrier else None)
+        self.relaxed_samples = 0
         self.escape_enabled = escape_enabled
         self.min_progress = min_progress
         self.trap_radius = trap_radius
@@ -100,7 +109,9 @@ class DRPAMPPI(AdaptiveMPPI):
 
     @property
     def escape_target(self) -> tuple[float, float] | None:
-        return self._targets[0] if self._targets else None
+        if self._targets:
+            return self._targets[0]
+        return self.narrow.target if self.narrow_guidance else None
 
     def _advance(self, pos: np.ndarray, goal: np.ndarray) -> None:
         self._age += 1
@@ -144,14 +155,35 @@ class DRPAMPPI(AdaptiveMPPI):
         self.escape_count += 1
 
     def plan(self, obs: Observation) -> tuple[tuple[float, float], PlanDebug]:
-        if self.escape_enabled:
+        # Never interrupt a committed flank detour. Barrier-only keeps the
+        # original progress detector and goals even while tracking a gap.
+        if self.narrow is not None:
+            self.relaxed_samples = 0
+            if not self._targets or not self.narrow_guidance:
+                self.narrow.update(obs)
+            else:
+                self.narrow.event = "idle"
+        if self.narrow_guidance and self.narrow.gate is not None:
+            self._distances.clear()
+        elif self.escape_enabled:
             self._update_guidance(obs)
         return super().plan(obs)
+
+    def _barrier_cost(self, paths: Rollout, gaps: np.ndarray) -> np.ndarray:
+        if not self.narrow_barrier or self.narrow.gate is None:
+            return super()._barrier_cost(paths, gaps)
+        # The MPPI nearest-gap, penetration and MC costs always see the raw gaps.
+        mask = self.narrow.gate.mask(paths.xy, gaps)
+        mask &= (gaps < self.barrier_margin) & (gaps.min(axis=1, keepdims=True) >= 0)
+        self.relaxed_samples = int(mask.sum())
+        return barrier_cost(gaps, self.barrier_margin, relaxed=mask)
 
     def _costs(self, obs: Observation, paths: Rollout, gaps: np.ndarray) -> np.ndarray:
         if self.escape_target is None:
             return super()._costs(obs, paths, gaps)
         guided = replace(obs, goal=self.escape_target)
         costs = super()._costs(guided, paths, gaps)
+        if not self._targets:
+            return costs
         separation = np.linalg.norm(paths.xy[:, -1] - self.local_minimum, axis=1)
         return costs + self.repulsion_weight * np.maximum(1.5 - separation, 0)

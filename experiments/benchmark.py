@@ -11,7 +11,7 @@ import sys
 from copy import deepcopy
 from pathlib import Path
 from time import perf_counter, perf_counter_ns, sleep
-from typing import Any
+from typing import Any, Callable
 
 import numpy as np
 import pandas as pd
@@ -92,11 +92,13 @@ def planner_config(cfg: dict, algorithm: str) -> tuple[str, dict]:
 def run_episode(
     scenario: str, seed: int, algorithm: str, cfg: dict, *,
     deadline_ms: float | None = None, trace: bool = False,
+    on_step: Callable | None = None,
 ) -> dict[str, Any]:
     """Run native by default. Deadline or trace=True includes per-step actions.
 
     Only plan() is timed. As in phase four, late calls finish and update planner
     state, but the simulator receives one feasible braking step instead.
+    Optional observers receive the planner and both executed frames after timing.
     """
     if deadline_ms is not None and (not np.isfinite(deadline_ms) or deadline_ms <= 0):
         raise ValueError("deadline_ms must be positive and finite")
@@ -129,7 +131,10 @@ def run_episode(
                              float(getattr(output, "elapsed_ms", 0.0)))
         late = deadline_ms is not None and elapsed_ms > deadline_ms
         applied = braking_action(obs, planner) if late else command
+        previous = obs
         obs, done, info = sim.step(applied)
+        if on_step is not None:
+            on_step(planner, previous, obs)
         if trace or deadline_ms is not None:
             misses += int(late)
             actions.append({
