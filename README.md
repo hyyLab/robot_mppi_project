@@ -2,9 +2,9 @@
 
 纯 Python 的二维移动机器人仿真与闭环评测项目。在同一组地图上比较七个规划器，研究如何在一次 MPPI 更新内分配碰撞风险样本，以及近障探索和局部脱困能带来什么收益。
 
-**阶段一至六已完成。** [实验总结与八问](docs/FINAL_REPORT.md) · [四张算法流程图](docs/ALGORITHM_FLOWCHART.md) · [任务书](docs/TASK_BRIEF.md) · [十二项交付清单](docs/DELIVERABLES.md)
+**阶段一至七已完成。** [独立种子与连续碰撞复核](docs/PHASE7_VALIDATION.md) · [实验总结与八问](docs/FINAL_REPORT.md) · [四张算法流程图](docs/ALGORITHM_FLOWCHART.md) · [任务书](docs/TASK_BRIEF.md) · [十二项交付清单](docs/DELIVERABLES.md)
 
-六场景 × 30 个种子 × 7 个规划器共 **1,260 个回合**。BARA-full 到达 157/180，23 次超时全在密集窄门 B。相对 DRPAMPPI 的到达率优势未达统计显著，平均规划耗时约为其 16 倍。未观测到碰撞不代表安全保证。主基准尚未统一墙钟预算。论文启发的对照均为本项目独立简化实现。
+阶段五主基准覆盖六场景 × 30 个种子 × 7 个规划器，共 **1,260 个回合**。BARA-full 到达 157/180，23 次超时全在密集窄门 B。相对 DRPAMPPI 的到达率优势未达统计显著，平均规划耗时约为其 16 倍。未观测到碰撞不代表安全保证。主基准尚未统一墙钟预算。论文启发的对照均为本项目独立简化实现。
 
 ![六场景的到达率、执行路径、最小净距与规划耗时](results/phase5_benchmark/phase5_benchmark.png)
 
@@ -78,7 +78,7 @@ python -m experiments.benchmark --scenarios F --all --seeds 30 --out results/pha
 
 - 批量入口的 `--seeds 30` 生成 0–29。指定单个种子用 `--seed-values 7`。显式 `--scenarios` 优先于 `--all` 的场景默认值。`python run_benchmark.py` 是兼容入口。
 - 基准将 [benchmark.yaml](config/benchmark.yaml) 覆盖到 [default.yaml](config/default.yaml) 上。自定义 `--config` 文件直接叠加到默认配置。有效参数不同需另选输出目录。默认 MPPI 为 153 条候选、40 步，基准为 32 条、20 步，DWA 仍为 9 × 17 个网格点。
-- 每回合写入 episodes，按场景、种子、算法联合去重。summary 为分组均值、标准差与区间，paired 记录配对差、区间和未校正检验，failures 保留超时与碰撞。计时随系统负载变化，阶段四的制动替换还可能改变结局。
+- 每回合写入 episodes，按场景、种子、算法联合去重。summary 为分组均值、标准差与区间，阶段五 paired 记录配对差、区间和未校正检验，failures 保留超时与碰撞。计时随系统负载变化，阶段四的制动替换还可能改变结局。
 
 ## 交付物索引
 
@@ -90,8 +90,9 @@ python -m experiments.benchmark --scenarios F --all --seeds 30 --out results/pha
 | 四 | [自适应风险预算](docs/PHASE4_BUDGET.md) | [预算消融](results/phase4_budget.csv) · [对比图](results/phase4_budget.png) |
 | 五 | [探索和脱困](docs/PHASE5_EXTENSIONS.md) · [批量评测与消融](docs/PHASE5_BENCHMARK.md) | [开关记录](results/phase5_extension.csv) · [开关对照图](results/phase5_extension.png) · [正式结果](results/phase5_benchmark/) |
 | 六 | [最终报告](docs/FINAL_REPORT.md) | [流程图](docs/ALGORITHM_FLOWCHART.md) · [交付清单](docs/DELIVERABLES.md) |
+| 七 | [独立种子复核与帧间连续碰撞核验](docs/PHASE7_VALIDATION.md) | [1,260 个新回合](results/phase7_benchmark/) · [两批配对对照](results/phase7_benchmark/phase7_benchmark_comparison.csv) · [穿越回放](results/phase7_benchmark/phase7_benchmark_crossings.csv) |
 
-**正式基准文件**　[参数快照](results/phase5_benchmark/benchmark_config_snapshot.yaml) · [回合](results/phase5_benchmark/phase5_benchmark_episodes.csv) · [汇总](results/phase5_benchmark/phase5_benchmark_summary.csv) · [配对](results/phase5_benchmark/phase5_benchmark_paired.csv) · [失败](results/phase5_benchmark/phase5_benchmark_failures.csv) · [图表](results/phase5_benchmark/phase5_benchmark.png)
+**阶段五基准文件**　[参数快照](results/phase5_benchmark/benchmark_config_snapshot.yaml) · [回合](results/phase5_benchmark/phase5_benchmark_episodes.csv) · [汇总](results/phase5_benchmark/phase5_benchmark_summary.csv) · [配对](results/phase5_benchmark/phase5_benchmark_paired.csv) · [失败](results/phase5_benchmark/phase5_benchmark_failures.csv) · [图表](results/phase5_benchmark/phase5_benchmark.png)
 
 ## 目录结构
 
@@ -105,11 +106,11 @@ robot_mppi_project/
 ├── evaluation/       # metrics.py 回合评分，statistics.py 配对统计，visualization.py 绘图
 ├── scripts/          # 环境检查、离线研究、场景绘图和阶段三至五验证
 ├── tests/            # 单元测试、闭环回归和命令行检查
-├── results/          # 已提交数据与 PNG，phase5_benchmark/ 为正式断点目录
+├── results/          # 已提交数据与 PNG，阶段五与七各有独立断点目录
 ├── docs/             # 任务书、各阶段报告、流程图和交付清单
 ├── requirements.txt  # Python 依赖
 ├── run_benchmark.py  # 批量兼容入口
 └── main.py           # 预留入口，单次实验请用上面的 benchmark 命令
 ```
 
-[配置占位文件](config/algorithms.yaml)未参与基准。当前运动预测与碰撞概率计算见 [RiskMPPI](algorithms/risk_mppi.py) 和 [自适应评估器](risk/adaptive_mc.py)。正式数据以 [phase5_benchmark 目录](results/phase5_benchmark/)为准，`results/` 根部的同名 CSV、PNG 是同步副本。
+[配置占位文件](config/algorithms.yaml)未参与基准。当前运动预测与碰撞概率计算见 [RiskMPPI](algorithms/risk_mppi.py) 和 [自适应评估器](risk/adaptive_mc.py)。两批数据分别以 [阶段五目录](results/phase5_benchmark/)和[阶段七目录](results/phase7_benchmark/)为准，`results/` 根部的同名 CSV、PNG 是同步副本。

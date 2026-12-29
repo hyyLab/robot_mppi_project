@@ -10,7 +10,7 @@ import argparse
 import sys
 from copy import deepcopy
 from pathlib import Path
-from time import perf_counter
+from time import perf_counter, sleep
 from typing import Any
 
 import numpy as np
@@ -22,8 +22,10 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(ROOT))
 
 from environment.simulator import Simulator
+from evaluation.continuous_collision import continuous_collision_metrics
 from evaluation.metrics import evaluate_episode
 from evaluation.statistics import paired_comparisons, summarize_dataframe
+from evaluation.validation import AUDIT, clustered_comparisons, clustered_rates
 from evaluation.visualization import plot_metric_grid
 from scripts.phase3_validate import build_planner, load_config as load_default_config
 
@@ -119,6 +121,9 @@ def run_episode(scenario: str, seed: int, algorithm: str, cfg: dict) -> dict[str
         plan_times_ms=timings_ms, wall_time_s=wall,
         risk_threshold=float(local["risk"]["collision_threshold"]),
     )
+    row.update(continuous_collision_metrics(
+        sim.trajectory, dt=sim.dt, robot_radius=planner.params.radius,
+    ))
     row.update({
         "scenario": scenario, "seed": int(seed), "algorithm": algorithm,
         "risk_samples_per_update_mean": float(np.mean(risk_samples)) if risk_samples else 0.0,
@@ -147,24 +152,28 @@ def _write_rows(path: Path, rows: list[dict[str, Any]]) -> None:
     # A cancelled write must leave the last complete checkpoint usable.
     temporary = path.with_suffix(".csv.tmp")
     pd.DataFrame(rows).to_csv(temporary, index=False, encoding="utf-8")
-    temporary.replace(path)
+    # A concurrent reader on Windows can briefly block the atomic rename.
+    for attempt in range(6):
+        try:
+            temporary.replace(path)
+            return
+        except PermissionError:
+            if attempt == 5:
+                raise
+            sleep(0.05 * 2**attempt)
+
+
+def _prefix(out: Path) -> str:
+    """Preserve legacy names for existing checkpoints and custom smoke runs."""
+    return "phase7_benchmark" if out.name == "phase7_benchmark" else "phase5_benchmark"
 
 
 def _write_episode_file(out: Path, rows: list[dict[str, Any]]) -> None:
     """Persist raw episode rows without recomputing expensive statistics."""
-    _write_rows(out / "phase5_benchmark_episodes.csv", rows)
+    _write_rows(out / f"{_prefix(out)}_episodes.csv", rows)
 
 
-def _write_outputs(out: Path, rows: list[dict[str, Any]]) -> None:
-    out.mkdir(parents=True, exist_ok=True)
-    if not rows:
-        return
-    frame = pd.DataFrame(rows)
-    summary = summarize_dataframe(
-        frame, group_cols=("scenario", "algorithm"),
-        metric_columns=BENCHMARK_METRICS,
-    )
-    summary.to_csv(out / "phase5_benchmark_summary.csv", index=False, encoding="utf-8")
+def _legacy_comparisons(frame: pd.DataFrame) -> pd.DataFrame:
     # Keep the original MPPI comparisons and report full minus each other
     # baseline directly. Subtracting two CIs would lose the seed pairing.
     comparisons = [paired_comparisons(frame, baseline="MPPI")]
@@ -173,25 +182,58 @@ def _write_outputs(out: Path, rows: list[dict[str, Any]]) -> None:
             comparisons.append(paired_comparisons(
                 frame, baseline=baseline, algorithms=("BARA-full",),
             ))
-    paired = pd.concat(comparisons, ignore_index=True)
-    paired.to_csv(out / "phase5_benchmark_paired.csv", index=False, encoding="utf-8")
+    return pd.concat(comparisons, ignore_index=True)
+
+
+def _write_outputs(out: Path, rows: list[dict[str, Any]]) -> None:
+    out.mkdir(parents=True, exist_ok=True)
+    if not rows:
+        return
+    prefix = _prefix(out)
+    frame = pd.DataFrame(rows)
+    validation = prefix == "phase7_benchmark"
+    tables = ["episodes", "summary", "paired", "failures"]
+    metrics = BENCHMARK_METRICS
+    if validation:
+        # Restarting a multi-scene command can revisit complete scenes before
+        # the interrupted one. Never pool a partial seed block.
+        keys = ["scenario", "seed", "algorithm"]
+        if frame.duplicated(keys).any():
+            raise ValueError("duplicate episode key")
+        if len(frame) != int(frame[keys].nunique().prod()):
+            print("Deferring validation tables until seed blocks are complete.")
+            return
+        metrics += ("continuous_min_clearance_m",)
+        rates = clustered_rates(frame)
+        rates.to_csv(out / f"{prefix}_overall.csv", index=False)
+        tables.append("overall")
+        paired = clustered_comparisons(frame) if "BARA-full" in set(frame.algorithm) else pd.DataFrame()
+    else:
+        paired = _legacy_comparisons(frame)
+    summary = summarize_dataframe(frame, metric_columns=metrics)
+    if validation:
+        counts = frame.groupby(["scenario", "algorithm"])[
+            ["reached", "timeout", "discrete_collision", *AUDIT]
+        ].sum().add_suffix("_count")
+        summary = summary.join(counts, on=["scenario", "algorithm"])
+    summary.to_csv(out / f"{prefix}_summary.csv", index=False, encoding="utf-8")
+    paired.to_csv(out / f"{prefix}_paired.csv", index=False, encoding="utf-8")
     failures = frame[frame["outcome"] != "reached"].copy()
     failure_columns = [c for c in (
         "scenario", "seed", "algorithm", "outcome", "steps", "path_length_m",
         "min_clearance_m", "mean_predicted_probability", "planning_time_mean_ms",
     ) if c in failures]
-    failures[failure_columns].to_csv(out / "phase5_benchmark_failures.csv", index=False, encoding="utf-8")
-    plot_metric_grid(frame, out / "phase5_benchmark.png")
-    # The task brief names results/phase5_benchmark_*.csv.  Keep a convenient
-    # root-level copy while the out directory remains the resume state.
-    if out.name == "phase5_benchmark":
-        for name in ("phase5_benchmark_episodes.csv", "phase5_benchmark_summary.csv",
-                     "phase5_benchmark_paired.csv", "phase5_benchmark_failures.csv",
-                     "phase5_benchmark.png"):
-            source = out / name
-            target = out.parent / name
-            if source.exists():
-                target.write_bytes(source.read_bytes())
+    if validation:
+        failure_columns.extend(["discrete_collision", *AUDIT, "continuous_min_clearance_m",
+                                "continuous_min_time_s", "crossing_time_s",
+                                "crossing_min_clearance_m", "crossing_obstacle_index"])
+    failures[failure_columns].to_csv(out / f"{prefix}_failures.csv", index=False, encoding="utf-8")
+    title = "Phase 7 independent seeds" if validation else "Phase 5 benchmark metrics"
+    plot_metric_grid(frame, out / f"{prefix}.png", title=title)
+    # The nested directory owns checkpoint state. Mirror only named benchmarks.
+    if out.name == prefix:
+        for name in [f"{prefix}_{table}.csv" for table in tables] + [f"{prefix}.png"]:
+            (out.parent / name).write_bytes((out / name).read_bytes())
 
 
 def run_benchmark(
@@ -216,7 +258,7 @@ def run_benchmark(
             yaml.safe_dump(cfg, handle, allow_unicode=True, sort_keys=False)
     elif yaml.safe_load(snapshot.read_text(encoding="utf-8")) != cfg:
         raise ValueError("benchmark configuration differs from checkpoint, use another --out")
-    episode_path = out / "phase5_benchmark_episodes.csv"
+    episode_path = out / f"{_prefix(out)}_episodes.csv"
     rows = _read_rows(episode_path)
     completed = {(str(r["scenario"]), int(r["seed"]), str(r["algorithm"])) for r in rows}
     for scenario in scenarios:
