@@ -35,6 +35,8 @@ def _validate_strategy(strategy: str) -> str:
 class BARAMPPI(DRPAMPPI):
     """MPPI with conservative adaptive Monte Carlo risk budgeting."""
 
+    shared_worlds = False
+
     def __init__(
         self,
         robot_params: RobotParams,
@@ -82,7 +84,7 @@ class BARAMPPI(DRPAMPPI):
             confidence=confidence,
             checkpoints=mc_checkpoints,
             velocity_sigma=self.velocity_sigma,
-            rng=self.risk_rng,
+            rng=self.risk_rng, shared_worlds=self.shared_worlds,
         )
         self.last_risk_result: AdaptiveMCResult | None = None
         self.last_output_risk_result: AdaptiveMCResult | None = None
@@ -180,9 +182,25 @@ class BARAMPPI(DRPAMPPI):
         return self.last_risk_result.samples.copy()
 
 
+class BARALite(BARAMPPI):
+    """Full guidance and exploration with at most one 128-world risk batch.
+
+    The geometric screen uses the single velocity error over the horizon.
+    Remaining candidates share worlds and receive single-look upper bounds.
+    The weighted plan is checked separately with the same risk policy.
+    """
+
+    shared_worlds = True
+
+    def __init__(self, robot_params: RobotParams, dt: float, rng: np.random.Generator, **kwargs):
+        super().__init__(robot_params, dt, rng, mc_checkpoints=(128,), budget_strategy="threshold",
+                         geometry_screen=True, risk_budget_enabled=True, adaptive_exploration=True,
+                         escape_enabled=True, **kwargs)
+
+
 # Both spellings are used in project notes and are intentionally aliases.
 BARA_MPPI = BARAMPPI
 BaraMPPI = BARAMPPI
 
 
-__all__ = ["BARAMPPI", "BARA_MPPI", "BaraMPPI", "STRATEGIES"]
+__all__ = ["BARALite", "BARAMPPI", "BARA_MPPI", "BaraMPPI", "STRATEGIES"]

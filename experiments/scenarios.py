@@ -21,6 +21,7 @@ ALGORITHM_ALIASES = {
     "riskmppi": "RiskMPPI", "risk_mppi": "RiskMPPI", "risk-aware": "RiskMPPI",
     "adaptivemppi": "AdaptiveMPPI", "adaptive_mppi": "AdaptiveMPPI",
     "drpampi": "DRPAMPPI", "drpa_mppi": "DRPAMPPI",
+    "bara-lite": "BARA-Lite", "drpa-risk64": "DRPA-Risk64",
     "bara": "BARA-budget", "bara-budget": "BARA-budget", "bara_budget": "BARA-budget",
     "bara-full": "BARA-full", "bara_full": "BARA-full", "full": "BARA-full",
 }

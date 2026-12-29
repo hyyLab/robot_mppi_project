@@ -16,7 +16,8 @@ if __package__ in (None, ""):
 from algorithms.adaptive_mppi import AdaptiveMPPI
 from algorithms.base import Planner
 from algorithms.drpa_mppi import DRPAMPPI
-from algorithms.bara_mppi import BARAMPPI
+from algorithms.bara_mppi import BARALite, BARAMPPI
+from algorithms.drpa_risk import DRPARisk64
 from algorithms.dwa import DWA
 from algorithms.mppi import MPPI
 from algorithms.risk_mppi import RiskMPPI
@@ -51,6 +52,16 @@ def build_planner(algorithm: str, seed: int, cfg: dict) -> Planner:
     if algorithm == "RiskMPPI":
         return RiskMPPI(params, dt, rng, risk_rng=np.random.default_rng([seed, 32]),
                         **cfg["mppi"], **cfg["risk"])
+    if algorithm in {"BARA-Lite", "DRPA-Risk64"}:
+        # These named variants fix the inner budget independently of RiskMPPI.
+        risk = dict(cfg["risk"])
+        risk.pop("mc_samples", None)
+        cls = DRPARisk64
+        if algorithm == "BARA-Lite":
+            cls = BARALite
+            risk["confidence"] = cfg.get("bara", {}).get("confidence", 0.95)
+        return cls(params, dt, rng, risk_rng=np.random.default_rng([seed, 32]),
+                   **cfg["mppi"], **risk)
     if algorithm in {"BARA", "BARAMPPI", "BARA-MPPI"}:
         risk = dict(cfg["risk"])
         risk.pop("mc_samples", None)

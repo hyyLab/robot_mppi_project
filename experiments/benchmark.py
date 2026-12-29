@@ -90,9 +90,10 @@ def planner_config(cfg: dict, algorithm: str) -> tuple[str, dict]:
 
 
 def run_episode(
-    scenario: str, seed: int, algorithm: str, cfg: dict, *, deadline_ms: float | None = None,
+    scenario: str, seed: int, algorithm: str, cfg: dict, *,
+    deadline_ms: float | None = None, trace: bool = False,
 ) -> dict[str, Any]:
-    """Run native by default. Deadline rows also include a per-step actions list.
+    """Run native by default. Deadline or trace=True includes per-step actions.
 
     Only plan() is timed. As in phase four, late calls finish and update planner
     state, but the simulator receives one feasible braking step instead.
@@ -129,7 +130,7 @@ def run_episode(
         late = deadline_ms is not None and elapsed_ms > deadline_ms
         applied = braking_action(obs, planner) if late else command
         obs, done, info = sim.step(applied)
-        if deadline_ms is not None:
+        if trace or deadline_ms is not None:
             misses += int(late)
             actions.append({
                 "step": len(timings_ms), "planning_ms": elapsed_ms,
@@ -137,6 +138,10 @@ def run_episode(
                 "planned_v": float(command[0]), "planned_w": float(command[1]),
                 "executed_v": obs.robot.v, "executed_w": obs.robot.w,
             })
+            if trace:
+                actions[-1].update(risk_evaluations=debug.risk_evaluations,
+                                   predicted_probability=debug.predicted_collision_probability,
+                                   predicted_gap=debug.predicted_min_clearance)
     wall = perf_counter() - started
     row = evaluate_episode(
         sim.trajectory, info, diagnostics, dt=sim.dt, robot_radius=planner.params.radius,
@@ -162,8 +167,9 @@ def run_episode(
             "deadline_ms": deadline_ms, "deadline_misses": misses,
             "miss_rate": misses / len(actions) if actions else 0.0,
             "brake_actions": misses, "plan_actions": len(actions) - misses,
-            "actions": actions,
         })
+    if trace or deadline_ms is not None:
+        row["actions"] = actions
     return row
 
 

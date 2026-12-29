@@ -17,6 +17,7 @@ import numpy as np
 
 from environment.obstacles import ObstacleState
 
+from .shared_mc import shared_sampler
 from .confidence import (
     CHECKPOINTS,
     DEFAULT_CONFIDENCE,
@@ -142,6 +143,7 @@ def geometric_bounds(
     dt: float,
     radius: float,
     velocity_sigma: float,
+    *, velocity_envelope: bool = False,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Conservative lower/upper risk bounds for the zero-MC geometry layer.
 
@@ -174,6 +176,14 @@ def geometric_bounds(
         inside = gap < 0
         if (obj.vx == obj.vy == 0) or velocity_sigma == 0:
             lower[inside.any(axis=1)] = 1.0
+            continue
+        if velocity_envelope:
+            # A single velocity error e applies at every time. Any penetration
+            # requires ||e|| >= min_t gap(t)/t. Union only across obstacles.
+            z = (gap / scale).min(axis=1)
+            tail = np.exp(-0.5 * z**2)
+            lower = np.maximum(lower, np.where(z < 0, 1 - tail, 0))
+            upper += np.where(z < 0, 1.0, tail)
             continue
         tail = np.exp(-0.5 * (gap / scale) ** 2)
         # For a penetration the upper bound saturates at one. Else add
@@ -251,6 +261,7 @@ class AdaptiveMCEvaluator:
         max_samples: int | None = None,
         velocity_sigma: float = 0.12,
         rng: np.random.Generator | None = None,
+        shared_worlds: bool = False,
     ):
         if not isinstance(threshold, Real) or isinstance(threshold, bool) or not np.isfinite(threshold) or not 0 <= threshold <= 1:
             raise ValueError("threshold must be a finite number in [0, 1]")
@@ -279,6 +290,9 @@ class AdaptiveMCEvaluator:
         self.checkpoints = points
         self._tables = {n: interval_table(n, self.confidence, len(points))
                         for n in points if n <= 8192}
+        if not isinstance(shared_worlds, bool):
+            raise ValueError("shared_worlds must be boolean")
+        self.shared_worlds = shared_worlds
         self.velocity_sigma = float(velocity_sigma)
         self.rng = rng if rng is not None else np.random.default_rng()
 
@@ -301,7 +315,7 @@ class AdaptiveMCEvaluator:
         ``sampler(indices, count)`` must return a boolean matrix with one row
         per requested trajectory and one column per newly drawn MC world.  If
         omitted, the sampler uses the obstacle velocity-uncertainty model from
-        :func:`risk.risk_mppi.collision_probability`.
+        ``algorithms.risk_mppi.collision_probability`.
         """
         strategy = _validate_strategy(strategy)
         xy = np.asarray(xy, dtype=float)
@@ -321,7 +335,8 @@ class AdaptiveMCEvaluator:
         if sampler is None:
             sampler = sample_fn
         if sampler is None:
-            sampler = _builtin_sampler(xy, obstacles, dt, radius, self.velocity_sigma, self.rng)
+            factory = shared_sampler if self.shared_worlds else _builtin_sampler
+            sampler = factory(xy, obstacles, dt, radius, self.velocity_sigma, self.rng)
 
         start_all = perf_counter_ns()
         samples = np.zeros(n, dtype=int)
@@ -341,7 +356,9 @@ class AdaptiveMCEvaluator:
         updates: list[AdaptiveUpdate] = []
 
         if geometry:
-            geo_lower, geo_upper = geometric_bounds(xy, obstacles, dt, radius, self.velocity_sigma)
+            geo_lower, geo_upper = geometric_bounds(
+                xy, obstacles, dt, radius, self.velocity_sigma, velocity_envelope=self.shared_worlds
+            )
             for i in range(n):
                 geo_decision = classify_interval(geo_lower[i], geo_upper[i], self.threshold)
                 if geo_decision is not RiskDecision.UNDETERMINED:

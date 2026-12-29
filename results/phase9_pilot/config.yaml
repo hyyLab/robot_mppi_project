@@ -1,0 +1,76 @@
+config:
+  simulation:
+    dt: 0.05
+    max_steps: 600
+    goal_tolerance: 0.25
+  robot:
+    max_v: 1.0
+    max_w: 1.5
+    max_acc_v: 1.0
+    max_acc_w: 2.0
+    radius: 0.25
+  dwa:
+    v_samples: 9
+    w_samples: 17
+  mppi:
+    horizon: 20
+    num_samples: 32
+    temperature: 0.5
+    noise_sigma:
+    - 0.45
+    - 0.85
+    noise_block: 8
+  risk:
+    collision_threshold: 0.05
+    mc_samples: 64
+    velocity_sigma: 0.12
+    soft_weight: 12.0
+    hard_weight: 18.0
+  bara:
+    risk_budget_enabled: true
+    budget_strategy: threshold
+    adaptive_exploration: false
+    escape_enabled: false
+    confidence: 0.95
+    mc_checkpoints:
+    - 128
+    - 384
+    geometry_screen: true
+algorithms:
+- BARA-full
+- BARA-Lite
+- DRPA-Risk64
+- DRPAMPPI
+scenarios:
+- A
+- B
+- C
+- D
+- E
+- F
+seeds:
+- 0
+- 1
+- 2
+deadlines_ms:
+  native: null
+  deadline: 8.0
+order_stream: 9
+variants:
+  BARA-Lite:
+    mc_checkpoints:
+    - 128
+    velocity_envelope: true
+    shared_worlds: true
+    escape_enabled: true
+    adaptive_exploration: true
+  DRPA-Risk64:
+    mc_samples: 64
+    escape_enabled: true
+    adaptive_exploration: false
+  BARA-full:
+    escape_enabled: true
+    adaptive_exploration: true
+  DRPAMPPI:
+    escape_enabled: true
+    adaptive_exploration: false
