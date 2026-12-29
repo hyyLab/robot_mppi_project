@@ -8,3 +8,7 @@ venv/
 *.egg-info/
 dist/
 build/
+
+# Local reruns, verification and smoke-test artifacts
+/work/
+/results/phase5_smoke*/
