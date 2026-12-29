@@ -9,7 +9,6 @@ from environment.robot import RobotState
 from environment.simulator import Observation
 from evaluation.continuous_collision import continuous_collision_metrics as audit
 from evaluation.continuous_collision import interpolation_bound, refined_clearance
-from evaluation.continuous_collision import interpolation_bound, refined_clearance
 from experiments import benchmark
 
 
@@ -130,27 +129,6 @@ def test_checkpoint_survives_brief_windows_read_lock(tmp_path, monkeypatch):
     monkeypatch.setattr(cls, "replace", busy_once)
     benchmark._write_rows(path, [{"episode": 1}, {"episode": 2}])
     assert len(attempts) == 2 and path.read_text() == "episode\n1\n2\n"
-
-
-@pytest.mark.parametrize("x, gap", [(-0.45, hypot(0.45, 1 / pi) - 0.5), (0.72, 0.22 - 1 / pi)])
-def test_arc_can_reverse_either_chord_classification(x, gap):
-    obj = Obstacle(0, 0, 0.25, vx=1, motion="periodic", period=2)
-    frames = [Observation(RobotState(x, 1 / pi), (ObstacleState(0, y, 0.25, 0, 0),), (10, 0))
-              for y in (0, 2 / pi)]
-    chord = audit(frames, dt=1)["continuous_min_clearance_m"]
-    refined = refined_clearance(frames, [obj], 1, 0.25)
-    assert refined == pytest.approx(gap)
-    assert chord * refined < 0
-    assert abs(chord - refined) <= interpolation_bound([obj], 1, 1)
-
-
-def test_exact_turn_vertex_can_be_closer_than_line_segment():
-    obj = Obstacle(-1, 0, 0.25, vx=1, motion="sudden_turn", turn_time=1)
-    frames = [frame(0, (-1, 0, 0.25)), frame(0, (0, 1, 0.25))]
-    assert audit(frames, dt=2)["continuous_collision"] == 0
-    assert refined_clearance(frames, [obj], 2, 0.25) == -0.5
-    assert interpolation_bound([obj], 2, 2) == pytest.approx(2**-0.5)
-    assert interpolation_bound([obj], 0.5, 0.5) == 0
 
 
 @pytest.mark.parametrize("x, gap", [(-0.45, hypot(0.45, 1 / pi) - 0.5), (0.72, 0.22 - 1 / pi)])
