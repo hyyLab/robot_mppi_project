@@ -1,0 +1,29 @@
+# Phase 9.6 only. Read-only 9.5 planner inputs are checked against its archived snapshot.
+candidate: Lite-Guide
+algorithms: [MPPI, RiskMPPI, DRPAMPPI, BARA-full, DRPA-Risk64, BARA-Lite, Lite-Guide]
+scenarios: [A, B, C, D, E, F]
+modes: {native: null, deadline: 8.0}
+seed_first: 2000
+seed_last: 2029
+streams: {control: 31, risk: 32, order: 96}
+endpoints: [reached, collision]
+bootstrap_draws: 5000
+bootstrap_seed: 5000
+holm_family_size: 24
+alpha: 0.05
+
+# Counts, ms and fractions. All bounds are inclusive, evaluated before rounding.
+acceptance:
+  native:
+    min_reached: {all: 165, B: 15, E: 30, CDF: 89}
+    max_collision: 0
+    max_continuous_only: 0
+    max_episode_mean_ms: 3.0
+    max_F_episode_p95_mean_ms: 8.0
+  deadline:
+    max_miss_rate: 0.01
+    max_scene_miss_rate: 0.03
+    max_net_loss: 3
+    max_collision: 1
+    collision_target: 0
+    continuous_only_audit: 0
