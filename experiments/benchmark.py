@@ -10,7 +10,7 @@ import argparse
 import sys
 from copy import deepcopy
 from pathlib import Path
-from time import perf_counter, sleep
+from time import perf_counter, perf_counter_ns, sleep
 from typing import Any
 
 import numpy as np
@@ -28,6 +28,7 @@ from evaluation.statistics import paired_comparisons, summarize_dataframe
 from evaluation.validation import AUDIT, clustered_comparisons, clustered_rates
 from evaluation.visualization import plot_metric_grid
 from scripts.phase3_validate import build_planner, load_config as load_default_config
+from scripts.phase4_validate import braking_action
 
 from .scenarios import (
     ALGORITHM_NAMES, SCENARIO_NAMES, canonical_algorithm, canonical_scenario,
@@ -88,8 +89,16 @@ def planner_config(cfg: dict, algorithm: str) -> tuple[str, dict]:
     return algorithm, local
 
 
-def run_episode(scenario: str, seed: int, algorithm: str, cfg: dict) -> dict[str, Any]:
-    """Run one episode and return a JSON/CSV-friendly metric row."""
+def run_episode(
+    scenario: str, seed: int, algorithm: str, cfg: dict, *, deadline_ms: float | None = None,
+) -> dict[str, Any]:
+    """Run native by default. Deadline rows also include a per-step actions list.
+
+    Only plan() is timed. As in phase four, late calls finish and update planner
+    state, but the simulator receives one feasible braking step instead.
+    """
+    if deadline_ms is not None and (not np.isfinite(deadline_ms) or deadline_ms <= 0):
+        raise ValueError("deadline_ms must be positive and finite")
     scenario = canonical_scenario(scenario)
     algorithm = canonical_algorithm(algorithm)
     planner_name, local = planner_config(cfg, algorithm)
@@ -103,10 +112,13 @@ def run_episode(scenario: str, seed: int, algorithm: str, cfg: dict) -> dict[str
     diagnostics = []
     risk_samples: list[float] = []
     risk_times_ms: list[float] = []
+    actions = []
+    misses = 0
     while not done:
-        tic = perf_counter()
+        tic = perf_counter_ns()
         command, debug = planner.plan(obs)
-        timings_ms.append((perf_counter() - tic) * 1000.0)
+        elapsed_ms = (perf_counter_ns() - tic) / 1_000_000
+        timings_ms.append(elapsed_ms)
         diagnostics.append(debug)
         step_samples = getattr(planner, "last_step_samples", np.empty(0, dtype=int))
         risk_samples.append(float(np.mean(step_samples)) if len(step_samples) else float(debug.num_samples))
@@ -114,7 +126,17 @@ def run_episode(scenario: str, seed: int, algorithm: str, cfg: dict) -> dict[str
         output = getattr(planner, "last_output_risk_result", None)
         risk_times_ms.append(float(getattr(candidate, "elapsed_ms", 0.0)) +
                              float(getattr(output, "elapsed_ms", 0.0)))
-        obs, done, info = sim.step(command)
+        late = deadline_ms is not None and elapsed_ms > deadline_ms
+        applied = braking_action(obs, planner) if late else command
+        obs, done, info = sim.step(applied)
+        if deadline_ms is not None:
+            misses += int(late)
+            actions.append({
+                "step": len(timings_ms), "planning_ms": elapsed_ms,
+                "source": "brake" if late else "plan",
+                "planned_v": float(command[0]), "planned_w": float(command[1]),
+                "executed_v": obs.robot.v, "executed_w": obs.robot.w,
+            })
     wall = perf_counter() - started
     row = evaluate_episode(
         sim.trajectory, info, diagnostics, dt=sim.dt, robot_radius=planner.params.radius,
@@ -135,6 +157,13 @@ def run_episode(scenario: str, seed: int, algorithm: str, cfg: dict) -> dict[str
         "config_mc_checkpoints": "/".join(str(x) for x in getattr(
             getattr(planner, "risk_evaluator", None), "checkpoints", ())),
     })
+    if deadline_ms is not None:
+        row.update({
+            "deadline_ms": deadline_ms, "deadline_misses": misses,
+            "miss_rate": misses / len(actions) if actions else 0.0,
+            "brake_actions": misses, "plan_actions": len(actions) - misses,
+            "actions": actions,
+        })
     return row
 
 

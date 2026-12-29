@@ -23,6 +23,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(ROOT))
 
 from algorithms.bara_mppi import BARAMPPI, STRATEGIES
+from algorithms.base import Planner
 from environment.simulator import Simulator
 from risk.adaptive_mc import AdaptiveMCEvaluator
 from scripts.phase3_validate import build_planner
@@ -36,7 +37,7 @@ def load_config() -> dict:
     return yaml.safe_load((ROOT / "config/default.yaml").read_text(encoding="utf-8"))
 
 
-def braking_action(obs, planner: BARAMPPI) -> tuple[float, float]:
+def braking_action(obs, planner: Planner) -> tuple[float, float]:
     """One feasible step toward zero velocity for a late planning call."""
     dt = planner.dt
     v = np.sign(obs.robot.v) * max(0.0, abs(obs.robot.v) - planner.params.max_acc_v * dt)
