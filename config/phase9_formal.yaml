@@ -1,0 +1,45 @@
+# Benchmark inputs passed to planner_config and build_planner, as in phases 5 and 7.
+config:
+  simulation: {dt: 0.05, max_steps: 600, goal_tolerance: 0.25}
+  robot: {max_v: 1.0, max_w: 1.5, max_acc_v: 1.0, max_acc_w: 2.0, radius: 0.25}
+  dwa: {v_samples: 9, w_samples: 17}  # unused
+  mppi:
+    horizon: 20
+    num_samples: 32
+    temperature: 0.5
+    noise_sigma: [0.45, 0.85]
+    noise_block: 8
+  risk: {collision_threshold: 0.05, mc_samples: 64, velocity_sigma: 0.12,
+         soft_weight: 12.0, hard_weight: 18.0}
+  bara:
+    risk_budget_enabled: true
+    budget_strategy: threshold
+    adaptive_exploration: false
+    escape_enabled: false
+    confidence: 0.95
+    mc_checkpoints: [128, 384]
+    geometry_screen: true
+
+# Resolved BARALite values, checked on construction. Do not forward the fixed
+# values as duplicate kwargs. Only the two narrow switches differ by variant.
+candidate: Lite-Guide
+effective:
+  narrow_guidance: true
+  narrow_barrier: false
+  risk_budget_enabled: true
+  budget_strategy: threshold
+  geometry_screen: true
+  adaptive_exploration: true
+  escape_enabled: true
+  exploration_distance: 0.8
+  variance_limits: [0.5, 2.0]
+  barrier_margin: 0.38
+  barrier_weight: 4.0
+  min_progress: 0.10
+  trap_radius: 0.20
+  guide_margin: 0.60
+  repulsion_weight: 1.5
+  escape_timeout: 360
+  shared_worlds: true
+  mc_checkpoints: [128]
+streams: {control: 31, risk: 32, order: 95}
