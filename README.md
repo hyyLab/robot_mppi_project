@@ -2,9 +2,22 @@
 
 面向动态不确定环境的**预算感知风险自适应 MPPI**（Budget-Aware Risk-Adaptive MPPI）—— 纯 Python 的二维移动机器人动态避障仿真与基准平台。
 
-> **阶段三已完成**。DWA、标准 MPPI 和风险感知 MPPI 在 18 次配对闭环验证中共 17 次到达、1 次碰撞。查看[基线说明与失败复盘](docs/PHASE3_BASELINES.md)、[逐回合数据](results/phase3_validation.csv)和[轨迹图](results/phase3_validation.png)。
+> **阶段五已完成**。六个场景、30 个种子、七个规划器共 1,260 个回合。BARA-full 到达 157/180，未观测到碰撞，23 次超时均在密集窄门场景。详见[批量基准与配对分析](docs/PHASE5_BENCHMARK.md)、[逐回合数据](results/phase5_benchmark/phase5_benchmark_episodes.csv)和[对比图](results/phase5_benchmark/phase5_benchmark.png)。
+
+## 复核阶段五
+
+在仓库根目录运行。已完成的组合会跳过，汇总和图表会从输出目录中的全部回合重建。若要从头运行，请更换输出目录。
+
+```powershell
+python -m pytest -q
+python -m experiments.benchmark --seeds 30 --all --out results/phase5_benchmark
+```
+
+查看[阶段四风险预算](docs/PHASE4_BUDGET.md)和[阶段五自适应探索与脱困](docs/PHASE5_EXTENSIONS.md)。
 
 ## 复核阶段三
+
+查看[基线说明与失败复盘](docs/PHASE3_BASELINES.md)、[逐回合数据](results/phase3_validation.csv)和[轨迹图](results/phase3_validation.png)。
 
 在仓库根目录运行下列命令。验证脚本覆盖本阶段的 CSV 和 PNG，规划计时会随机器负载变化。
 
@@ -76,8 +89,8 @@ pip install -r requirements.txt
 | 阶段一 | 文献调研、环境检查与离线风险预算验证 | 已完成 |
 | 阶段二 | 仿真平台：机器人、障碍物、地图、运动模型 | 已完成 |
 | 阶段三 | 基线：DWA、标准 MPPI、风险感知 MPPI | 已完成 |
-| 阶段四 | BARA-MPPI：自适应风险计算预算等模块 | 待开始 |
-| 阶段五 | 批量实验：多场景 × 30 seeds，CSV / 图表 / 统计 | 待开始 |
+| 阶段四 | [BARA-MPPI 自适应风险计算预算](docs/PHASE4_BUDGET.md) | 已完成 |
+| 阶段五 | [自适应探索与脱困](docs/PHASE5_EXTENSIONS.md)、[30 种子批量基准、统计与消融](docs/PHASE5_BENCHMARK.md) | 已完成 |
 | 阶段六 | 分析、消融与总结报告 | 待开始 |
 
 ## 说明

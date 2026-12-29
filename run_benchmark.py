@@ -1,5 +1,11 @@
-"""批量基准入口（阶段五实现）。
+"""Compatibility entry point for the Phase 5 benchmark runner.
 
-用法示例（规划中）:
-    python run_benchmark.py --all --seeds 30
+Prefer python -m experiments.benchmark so package imports are resolved
+consistently.
 """
+
+from experiments.benchmark import main
+
+
+if __name__ == "__main__":
+    main()

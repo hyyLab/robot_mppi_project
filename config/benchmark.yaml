@@ -1,4 +1,38 @@
-# 批量实验配置（占位）
+# 阶段五独立评测配置。它覆盖阶段四闭环验证设置，项目默认配置仍在 default.yaml。
 seeds: 30
-scenarios: [open, dense, dynamic, uncertain, local_minima, mixed]
-algorithms: [dwa, mppi, risk_mppi, adaptive_mppi, drpa_mppi, bara_mppi]
+scenarios: [A, B, C, D, E, F]
+algorithms: [DWA, MPPI, RiskMPPI, AdaptiveMPPI, DRPAMPPI, BARA-budget, BARA-full]
+
+simulation:
+  dt: 0.05
+  max_steps: 600
+  goal_tolerance: 0.25
+robot:
+  max_v: 1.0
+  max_w: 1.5
+  max_acc_v: 1.0
+  max_acc_w: 2.0
+  radius: 0.25
+dwa:
+  v_samples: 9
+  w_samples: 17
+mppi:
+  horizon: 20
+  num_samples: 32
+  temperature: 0.5
+  noise_sigma: [0.45, 0.85]
+  noise_block: 8
+risk:
+  collision_threshold: 0.05
+  mc_samples: 64
+  velocity_sigma: 0.12
+  soft_weight: 12.0
+  hard_weight: 18.0
+bara:
+  risk_budget_enabled: true
+  budget_strategy: threshold
+  adaptive_exploration: false
+  escape_enabled: false
+  confidence: 0.95
+  mc_checkpoints: [128, 384]
+  geometry_screen: true
